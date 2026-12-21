@@ -19,6 +19,7 @@ class Evaluation:
     passed: bool | None
     explanation: str | None
     annotator_kind: str
+    key: str | None = None  # human annotations: definition key (field name unverified live)
 
 
 def find_evaluations(api: ToqanAPI, trace_id: str) -> list[Evaluation]:
@@ -36,6 +37,7 @@ def find_evaluations(api: ToqanAPI, trace_id: str) -> list[Evaluation]:
             e.get("passed"),
             e.get("explanation"),
             (e.get("annotator") or {}).get("kind", ""),
+            e.get("key"),
         )
         for e in raw
     ]

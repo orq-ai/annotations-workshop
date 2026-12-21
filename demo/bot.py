@@ -51,10 +51,13 @@ def retrieve(question: str, kb: list[Snippet], k: int = 2) -> list[Snippet]:
     return [s for _, _, s in ranked[:k]]
 
 
+def format_snippets(snippets: list[Snippet]) -> str:
+    return "\n\n".join(f"[{s.title}]\n{s.text}" for s in snippets) or "(nenhum trecho encontrado)"
+
+
 def system_prompt(version: str, snippets: list[Snippet]) -> str:
     base = Path(f"prompts/bot_{version}.txt").read_text()
-    trechos = "\n\n".join(f"[{s.title}]\n{s.text}" for s in snippets) or "(nenhum trecho encontrado)"
-    return f"{base}\n\nTrechos da central de ajuda:\n{trechos}"
+    return f"{base}\n\nTrechos da central de ajuda:\n{format_snippets(snippets)}"
 
 
 def ask(
