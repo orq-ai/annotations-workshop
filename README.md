@@ -18,6 +18,8 @@ Tudo roda no projeto **Sympla - Stage**. Nada toca `qualidade-ia-resposta`, o da
 - `.env` na raiz (copie de `.env.example`) com a chave de API do projeto Sympla - Stage em
   `TOQAN_API_KEY`. O `.env` vale mais que variáveis do shell (útil se o shell tiver chave de outro workspace).
 - Workspace na região BR: `TOQAN_BASE_URL=https://router.toqan.ai/br` (padrão).
+- `TOQAN_WORKSPACE=<slug>`: o trecho depois de `/br/` na URL do Toqan. A chave do projeto não consegue ler
+  esse nome pela API (403 "requires the workspace read permission"), então ele vai no `.env`; sem ele a página não mostra links.
 
 ## Primeira configuração (uma vez, na UI)
 

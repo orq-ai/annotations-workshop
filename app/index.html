@@ -153,9 +153,11 @@ function richText(el, text) {
 async function boot() {
   try { CFG = await api("/api/config"); } catch { $("#down").hidden = false; return; }
   $("#run").textContent = CFG.run;
-  for (const [t, p] of [["Fila " + CFG.queue, "/annotation-queues"], ["Dataset " + CFG.dataset, "/datasets"], ["Experimento " + CFG.experiment, "/experiments"]]) {
-    const a = Object.assign(document.createElement("a"), { href: CFG.ui + p, target: "_blank", textContent: t });
-    $("#links").append(a);
+  if (!CFG.links) {
+    $("#links").innerHTML = '<p>Para os links, ponha <code>TOQAN_WORKSPACE=&lt;slug&gt;</code> no <code>.env</code> (o trecho depois de <code>/br/</code> na URL do Toqan).</p>';
+  }
+  for (const [t, href] of CFG.links || []) {
+    $("#links").append(Object.assign(document.createElement("a"), { href, target: "_blank", textContent: t }));
   }
   for (const ex of await api("/api/examples")) {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: ex.question, title: `${ex.kind}: ${ex.question}` });

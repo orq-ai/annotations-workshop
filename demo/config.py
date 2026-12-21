@@ -18,6 +18,7 @@ class Config:
     prefix: str
     model: str
     ui_base_url: str
+    workspace: str = ""  # UI slug: router.toqan.ai/br/<workspace>/...; the project key can't read it
 
     @classmethod
     def load(cls, env: Mapping[str, str] | None = None) -> Config:
@@ -34,10 +35,14 @@ class Config:
             prefix=env.get("DEMO_PREFIX") or "demo-",
             model=env.get("DEMO_MODEL") or "openai/gpt-6-luna",
             ui_base_url=(env.get("TOQAN_UI_URL") or base).rstrip("/"),
+            workspace=(env.get("TOQAN_WORKSPACE") or "").strip("/ "),
         )
 
     def name(self, suffix: str) -> str:
         return self.prefix + suffix
+
+    def ui_url(self, path: str) -> str | None:
+        return f"{self.ui_base_url}/{self.workspace}{path}" if self.workspace else None
 
     @property
     def mcp_url(self) -> str:

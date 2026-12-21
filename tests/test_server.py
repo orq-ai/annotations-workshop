@@ -38,13 +38,16 @@ def client_for(rec, cfg):
     return TestClient(make_app(cfg, http=rec.client()))
 
 
-def test_ask_returns_trace_and_link(cfg):
+def test_ask_returns_trace_and_link():
+    from demo.config import Config
+
+    cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_WORKSPACE": "sympla"})
     rec = toqan()
     r = client_for(rec, cfg).post("/api/ask", json={"question": "Quanto tempo para reembolso?"})
     assert r.status_code == 200
     body = r.json()
     assert (body["answer"], body["trace_id"], body["span_id"], body["blocked"]) == ("Resposta.", "t1", "s1", False)
-    assert "t1" in body["toqan_url"]
+    assert body["toqan_url"].startswith("https://router.toqan.ai/br/sympla/") and "t1" in body["toqan_url"]
     sent = json.loads(rec.requests[0].content)
     assert sent["metadata"]["source"] == "chat-page"
 
@@ -118,3 +121,9 @@ def test_examples_cover_every_kind(cfg):
         assert k in kinds
     assert all(kinds.count(k) <= 2 for k in set(kinds))
     assert all(e["question"] for e in ex)
+
+
+def test_no_workspace_means_no_links(cfg):
+    c = client_for(toqan(), cfg)
+    assert c.post("/api/ask", json={"question": "oi"}).json()["toqan_url"] is None
+    assert c.get("/api/config").json()["links"] is None

@@ -84,7 +84,12 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
 
     @app.get("/api/config")
     def config():
-        return {"ui": cfg.ui_base_url, "queue": queue_name(cfg), "dataset": cfg.name("atendimento-golden"),
+        links = [
+            ["Fila " + queue_name(cfg), cfg.ui_url("/annotation-queues")],
+            ["Dataset " + cfg.name("atendimento-golden"), cfg.ui_url("/datasets")],
+            ["Experimento " + cfg.name("bot-v1-vs-v2"), cfg.ui_url("/experiments")],
+        ] if cfg.workspace else None
+        return {"links": links, "queue": queue_name(cfg), "dataset": cfg.name("atendimento-golden"),
                 "experiment": cfg.name("bot-v1-vs-v2"), "prefix": cfg.prefix, "run": session}
 
     @app.get("/api/examples")
@@ -103,8 +108,8 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
             a = ask(q.question, cfg, session, "chat-page", client=http)
         except ToqanError as e:
             raise HTTPException(502, e.hint or e.body[:300]) from None
-        # ponytail: UI deep-link route unverified; the trace id is shown next to it for search
-        url = f"{cfg.ui_base_url}/traces?trace_id={a.trace_id}" if a.trace_id else None
+        # ponytail: traces route under the workspace slug unverified; trace id is shown next to it for search
+        url = cfg.ui_url(f"/traces?trace_id={a.trace_id}") if a.trace_id else None
         return {"question": a.question, "answer": a.answer, "trace_id": a.trace_id, "span_id": a.span_id,
                 "blocked": a.blocked, "toqan_url": url}
 

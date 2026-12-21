@@ -33,3 +33,9 @@ def test_dotenv_wins_over_shell_env(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("TOQAN_API_KEY", "from-shell")
     assert Config.load().api_key == "from-dotenv"
+
+
+def test_ui_url_needs_workspace_slug():
+    cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_WORKSPACE": "sympla"})
+    assert cfg.ui_url("/annotation-queues") == "https://router.toqan.ai/br/sympla/annotation-queues"
+    assert Config.load({"TOQAN_API_KEY": "k"}).ui_url("/datasets") is None
