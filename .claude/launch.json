@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"chat-page","runtimeExecutable":"uv","runtimeArgs":["run","app/server.py"],"port":8000}]}

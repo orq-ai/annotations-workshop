@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atendimento Sympla (demo)</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#e3e6ea; --ink:#1d2430; --mute:#6b7380; --ok:#127a3e; --bad:#b42318; --acc:#3b5bdb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; color:var(--ink); background:var(--bg); display:grid; grid-template-columns:1fr 260px; min-height:100vh; }
+  main { padding:24px; max-width:860px; }
+  aside { border-left:1px solid var(--line); background:var(--card); padding:24px 18px; font-size:14px; }
+  aside a { display:block; color:var(--acc); margin:6px 0; }
+  h1 { font-size:20px; margin:0 0 16px; }
+  .msg { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .q { font-weight:600; margin-bottom:6px; }
+  .a { white-space:pre-wrap; }
+  .meta { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; font-size:13px; color:var(--mute); }
+  .chip { padding:2px 10px; border-radius:99px; background:#eef0f3; cursor:help; }
+  .chip.ok { background:#e3f4ea; color:var(--ok); } .chip.bad { background:#fde8e6; color:var(--bad); }
+  .review { border-top:1px dashed var(--line); padding-top:10px; display:grid; gap:8px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 12px; cursor:pointer; }
+  button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button:disabled { opacity:.5; cursor:default; }
+  textarea { width:100%; font:inherit; min-height:56px; border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  .count { font-size:12px; color:var(--mute); text-align:right; }
+  pre { background:#111827; color:#d1d5db; font-size:12px; padding:10px; border-radius:6px; overflow:auto; margin:0; max-height:220px; }
+  form.ask { display:flex; gap:8px; position:sticky; bottom:0; background:var(--bg); padding:12px 0; }
+  form.ask input { flex:1; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; }
+  .err { color:var(--bad); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Atendimento Sympla (demo)</h1>
+  <div id="thread"></div>
+  <form class="ask" id="ask">
+    <input id="question" placeholder="Pergunta do cliente…" autocomplete="off" required>
+    <button class="primary">Enviar</button>
+  </form>
+</main>
+<aside>
+  <strong>No Toqan</strong>
+  <div id="links"></div>
+  <p style="color:var(--mute)">Cada pergunta vira um trace com <code>metadata.demo_run</code> = <span id="run"></span>. O juiz avalia; você anota; respostas reprovadas caem na fila.</p>
+</aside>
+<template id="tpl">
+  <div class="msg">
+    <div class="q"></div>
+    <div class="a"></div>
+    <div class="meta">
+      <span class="trace"></span>
+      <a class="open" target="_blank">abrir no Toqan</a>
+      <span class="chip judge">avaliando…</span>
+    </div>
+    <div class="review">
+      <div class="row quality"><span>Qualidade:</span>
+        <button data-v="correta">correta</button><button data-v="parcial">parcial</button><button data-v="errada">errada</button></div>
+      <div class="row problems"><span>Problemas:</span></div>
+      <textarea class="ideal" maxlength="3000" placeholder="Resposta ideal (opcional)"></textarea>
+      <div class="count">0/3000</div>
+      <div class="row">
+        <button class="primary send">Enviar anotação</button>
+        <button class="correct" hidden>Corrigir juiz</button>
+        <span class="err"></span>
+      </div>
+      <pre class="last" hidden></pre>
+    </div>
+  </div>
+</template>
+<script>
+const PROBLEMS = ["inventou informação", "não respondeu", "faltou passo", "tom inadequado", "fora da base"];
+let CFG = {};
+const $ = (s, el = document) => el.querySelector(s);
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail || r.status);
+  return data;
+}
+
+async function boot() {
+  CFG = await api("/api/config");
+  $("#run").textContent = CFG.run;
+  $("#links").innerHTML = [["Fila " + CFG.queue, "/annotation-queues"], ["Dataset " + CFG.dataset, "/datasets"], ["Experimento " + CFG.experiment, "/experiments"]]
+    .map(([t, p]) => `<a target="_blank" href="${CFG.ui}${p}">${t}</a>`).join("");
+}
+
+$("#ask").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("#question").value.trim();
+  if (!q) return;
+  $("#question").value = "";
+  const el = $("#tpl").content.firstElementChild.cloneNode(true);
+  $(".q", el).textContent = q;
+  $(".a", el).textContent = "…";
+  $("#thread").append(el);
+  try {
+    render(el, await api("/api/ask", { question: q }));
+  } catch (err) {
+    $(".a", el).textContent = "Erro: " + err.message;
+  }
+});
+
+function render(el, m) {
+  $(".a", el).textContent = m.answer;
+  $(".trace", el).textContent = m.trace_id ? "trace " + m.trace_id.slice(0, 12) : "sem trace";
+  if (m.toqan_url) $(".open", el).href = m.toqan_url; else $(".open", el).hidden = true;
+  if (m.blocked) { $(".judge", el).textContent = "bloqueado (guardrail)"; $(".review", el).hidden = true; return; }
+
+  let quality = null;
+  $(".quality", el).addEventListener("click", (e) => {
+    if (!e.target.dataset.v) return;
+    quality = e.target.dataset.v;
+    el.querySelectorAll(".quality button").forEach((b) => b.classList.toggle("on", b === e.target));
+  });
+  $(".problems", el).insertAdjacentHTML("beforeend", PROBLEMS.map((p) => `<label><input type="checkbox" value="${p}"> ${p}</label>`).join(""));
+  const ideal = $(".ideal", el);
+  ideal.addEventListener("input", () => ($(".count", el).textContent = `${ideal.value.length}/3000`));
+
+  const show = (res) => { const pre = $(".last", el); pre.hidden = false; pre.textContent = `${res.request.method} ${res.request.path} → ${res.status}\n` + JSON.stringify(res.request.body, null, 2); };
+  const fail = (err) => ($(".err", el).textContent = err.message);
+
+  $(".send", el).addEventListener("click", async () => {
+    $(".err", el).textContent = "";
+    const entries = [];
+    if (quality) entries.push({ key: CFG.prefix + "qualidade", value: quality });
+    const probs = [...el.querySelectorAll(".problems input:checked")].map((c) => c.value);
+    if (probs.length) entries.push({ key: CFG.prefix + "problemas", value: probs });
+    if (ideal.value.trim()) entries.push({ key: CFG.prefix + "resposta-ideal", value: ideal.value.trim() });
+    if (!entries.length) return fail(new Error("Escolha a qualidade, um problema ou escreva a resposta ideal."));
+    try { show(await api("/api/annotate", { trace_id: m.trace_id, span_id: m.span_id, entries })); } catch (err) { fail(err); }
+  });
+
+  pollJudge(el, m);
+}
+
+async function pollJudge(el, m) {
+  const chip = $(".judge", el);
+  const started = Date.now();
+  while (Date.now() - started < 120000) {
+    let j;
+    try { j = await api("/api/judge/" + m.trace_id); } catch { j = { status: "pending" }; }
+    if (j.status === "done") {
+      chip.textContent = `nota ${j.score} · ${j.passed ? "aprovada" : "reprovada"}`;
+      chip.classList.add(j.passed ? "ok" : "bad");
+      chip.title = j.explanation || "";
+      const btn = $(".correct", el);
+      btn.hidden = false;
+      btn.onclick = async () => {
+        const value = j.passed ? 2 : 5;
+        const explanation = prompt(`Corrigir nota ${j.score} → ${value}. Por quê?`, "Atendente discorda do juiz.");
+        if (explanation === null) return;
+        $(".err", el).textContent = "";
+        try {
+          const res = await api("/api/correct", { trace_id: m.trace_id, span_id: m.span_id, evaluation_id: j.evaluation_id, value, explanation });
+          const pre = $(".last", el); pre.hidden = false;
+          pre.textContent = `${res.request.method} ${res.request.path} → ${res.status}\n` + JSON.stringify(res.request.body, null, 2);
+        } catch (err) { $(".err", el).textContent = err.message; }
+      };
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  chip.textContent = "sem resultado do juiz (timeout)";
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+"""Página de atendimento (demo): pergunta → bot → juiz → anotação humana, tudo visível.
+
+uv run app/server.py   →  http://localhost:8000
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import httpx
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from demo.annotations import build_body, correction, post_annotations
+from demo.bot import ask
+from demo.checks import judge_key, queue_name
+from demo.config import Config
+from demo.judge import find_evaluations, judge_result, passed
+from demo.runs import new_run_id, run_path
+from demo.toqan import ToqanAPI, ToqanError
+
+IDENTITY = "atendente-demo"
+INDEX = Path(__file__).with_name("index.html")
+
+
+class AskIn(BaseModel):
+    question: str
+
+
+class AnnotateIn(BaseModel):
+    trace_id: str
+    span_id: str
+    entries: list[dict]
+
+
+class CorrectIn(BaseModel):
+    trace_id: str
+    span_id: str
+    evaluation_id: str
+    value: float | int | str | bool
+    explanation: str | None = None
+
+
+def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> FastAPI:
+    cfg = cfg or Config.load()
+    api = ToqanAPI(cfg, client=http)
+    session = new_run_id()  # run id for everything asked from this page
+    log = run_path(session, "annotations")
+    state: dict = {}
+    app = FastAPI(title="Atendimento Sympla (demo)")
+
+    def judge_id() -> str:
+        if "judge" not in state:
+            state["judge"] = api.mcp("get_llm_eval", {"key": judge_key(cfg)})["_id"]
+        return state["judge"]
+
+    def send(trace_id: str, span_id: str, entries: list[dict]) -> dict:
+        try:
+            build_body(entries, IDENTITY)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+        try:
+            body, status = post_annotations(api, trace_id, span_id, entries, IDENTITY, log=log)
+        except ToqanError as e:
+            raise HTTPException(502, e.hint or e.body[:300]) from None
+        path = f"/v2/traces/{trace_id}/spans/{span_id}/annotation"
+        return {"request": {"method": "POST", "path": path, "body": body}, "status": status}
+
+    @app.get("/")
+    def index():
+        return FileResponse(INDEX)
+
+    @app.get("/api/config")
+    def config():
+        return {"ui": cfg.ui_base_url, "queue": queue_name(cfg), "dataset": cfg.name("atendimento-golden"),
+                "experiment": cfg.name("bot-v1-vs-v2"), "prefix": cfg.prefix, "run": session}
+
+    @app.post("/api/ask")
+    def ask_(q: AskIn):
+        try:
+            a = ask(q.question, cfg, session, "chat-page", client=http)
+        except ToqanError as e:
+            raise HTTPException(502, e.hint or e.body[:300]) from None
+        # ponytail: UI deep-link route unverified; the trace id is shown next to it for search
+        url = f"{cfg.ui_base_url}/traces?trace_id={a.trace_id}" if a.trace_id else None
+        return {"question": a.question, "answer": a.answer, "trace_id": a.trace_id, "span_id": a.span_id,
+                "blocked": a.blocked, "toqan_url": url}
+
+    @app.get("/api/judge/{trace_id}")
+    def judge(trace_id: str):
+        ev = judge_result(find_evaluations(api, trace_id), judge_id())
+        if not ev:
+            return {"status": "pending", "score": None, "passed": None, "explanation": None, "evaluation_id": None}
+        return {"status": "done", "score": ev.value, "passed": passed(ev), "explanation": ev.explanation,
+                "evaluation_id": ev.id}
+
+    @app.post("/api/annotate")
+    def annotate(a: AnnotateIn):
+        return send(a.trace_id, a.span_id, a.entries)
+
+    @app.post("/api/correct")
+    def correct(c: CorrectIn):
+        return send(c.trace_id, c.span_id, [correction(c.evaluation_id, c.value, c.explanation)])
+
+    return app
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(make_app(), host="127.0.0.1", port=8000)
