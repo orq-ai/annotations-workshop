@@ -12,6 +12,106 @@ pergunta do cliente → bot responde (Responses API, trace) → juiz dá nota (1
 Tudo roda no projeto **Sympla - Stage**. Nada toca `qualidade-ia-resposta`, o dataset `teste`,
 `llm_evaluator_teste` nem o Default Project. Todos os artefatos da demo começam com `demo-`.
 
+## Arquitetura
+
+### Visão geral: o ciclo de qualidade
+
+Seis conceitos do Toqan, cada um respondendo a uma pergunta:
+
+| Conceito | Pergunta que responde | Nesta demo |
+|---|---|---|
+| **Trace** | O que o bot respondeu, para quem, com qual prompt? | uma conversa = um trace, marcado com `metadata.demo_run` |
+| **Avaliador (juiz)** | Essa resposta está boa? | `demo-judge-atendimento`, nota 1–5 (≥ 4 = aprovada) |
+| **Fila de anotação** | Quais respostas um humano precisa revisar? | `demo-qualidade-atendimento`, recebe as reprovadas |
+| **Anotação** | O que o humano achou, e qual seria a resposta certa? | qualidade, problemas, resposta ideal |
+| **Dataset** | Quais casos usamos para medir o bot? | `demo-atendimento-golden`: golden + respostas ideais |
+| **Experimento** | A versão nova do prompt é melhor? | `demo-bot-v1-vs-v2`: v1 × v2 no dataset, mesmo juiz |
+
+```mermaid
+flowchart LR
+    C([Cliente]) -->|pergunta| B[Bot de atendimento]
+    B -->|resposta| C
+    B -. vira .-> T[(Trace no Toqan)]
+    T --> J{Juiz<br/>nota 1–5}
+    J -->|nota ≥ 4| OK[Aprovada<br/>fica só no trace]
+    J -->|nota < 4| Q[[Fila de revisão]]
+    Q --> H[Atendente anota<br/>qualidade · problemas · resposta ideal]
+    H --> D[(Dataset de referência)]
+    D --> E[Experimento<br/>prompt v1 × v2]
+    E -->|prompt melhor| B
+```
+
+O ciclo fecha no fim: o que os atendentes corrigem vira o dataset, e o dataset mede se o
+próximo prompt é melhor antes de ir para produção.
+
+### O caminho de uma pergunta
+
+O que acontece quando alguém pergunta na página (o script `01_traffic.py` faz o mesmo):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Cliente (página)
+    participant S as Servidor da demo<br/>(app/server.py)
+    participant R as Toqan Router<br/>(Responses API)
+    participant J as Juiz no Toqan<br/>(evaluate)
+    participant Q as Fila de revisão
+
+    U->>S: pergunta
+    S->>S: busca 2 trechos da central de ajuda (data/kb.jsonl)
+    S->>R: POST /v3/router/responses<br/>instructions = prompt + trechos · metadata.demo = true
+    R-->>S: resposta + x-toqan-trace-id / span-id
+    S-->>U: resposta, trace, link "abrir no Toqan"
+    Note over S,J: em segundo plano
+    loop até o trace ficar pronto (5–20 s)
+        S->>J: POST /v3/traces/{trace}/spans/{span}/evaluate
+    end
+    J-->>S: nota + explicação
+    alt nota < 4
+        S->>Q: POST /v2/annotation-queues/{fila}/items
+    end
+    U->>S: pergunta pela nota (a cada 3 s)
+    S-->>U: "nota 3 · reprovada → fila de revisão" + porquê
+```
+
+Por que o juiz roda "por fora": na Responses API o Toqan ainda não aplica avaliadores por request,
+e a automação "Apply Evaluator" está *coming soon*. Detalhes em
+[Como o juiz roda](#como-o-juiz-roda-e-por-que-não-há-automação).
+
+### Onde fica cada coisa
+
+```mermaid
+flowchart TB
+    subgraph local["Seu computador · este repositório"]
+        direction LR
+        P["app/<br/>página de atendimento"] --> DM["demo/<br/>código compartilhado"]
+        SC["scripts/00–05<br/>roteiro da chamada"] --> DM
+        DM --- DATA["data/ e prompts/<br/>central de ajuda · perguntas<br/>golden · prompt v1 e v2"]
+        DM --- RUNS["runs/<br/>registro de cada execução<br/>snapshots do plano B"]
+    end
+    subgraph toqan["Toqan · workspace sympla · projeto Sympla - Stage"]
+        direction LR
+        REST["Router: modelo + traces<br/>Avaliador demo-judge-atendimento<br/>Fila demo-qualidade-atendimento<br/>Definições de anotação demo-*"]
+        MCP["Dataset demo-atendimento-golden<br/>Experimento demo-bot-v1-vs-v2"]
+    end
+    local -->|API REST| REST
+    local -->|MCP por HTTP| MCP
+```
+
+| Parte | Arquivo | O que faz |
+|---|---|---|
+| Configuração | `demo/config.py` | lê o `.env` (chave, região, workspace, prefixo `demo-`) |
+| Cliente Toqan | `demo/toqan.py` | chamadas REST e MCP, mensagens de erro em português |
+| Bot | `demo/bot.py` | busca trechos na central de ajuda e chama a Responses API |
+| Juiz | `demo/judge.py` | roda o avaliador no trace e manda reprovadas para a fila |
+| Anotações | `demo/annotations.py` | valida e envia anotações humanas (com retry) |
+| Dataset | `demo/datasets.py` | junta golden + respostas ideais e sincroniza o dataset |
+| Experimento | `demo/experiments.py` | monta e roda v1 × v2, calcula a taxa de aprovação |
+| Verificação | `demo/checks.py` | confere o que precisa existir no Toqan antes da chamada |
+
+Dataset e experimento usam o **servidor MCP do Toqan por HTTP** (mesma chave), porque não têm
+API REST pública; o resto usa REST.
+
 ## Pré-requisitos
 
 - [`uv`](https://docs.astral.sh/uv/) instalado.
