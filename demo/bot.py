@@ -1,0 +1,91 @@
+"""Bot de atendimento da demo: busca trechos da central de ajuda e chama o Toqan Router."""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import httpx
+
+from demo.config import Config
+from demo.toqan import REGION_HINT, ToqanError
+
+BLOCKED_ANSWER = "Pedido bloqueado pela política de dados (guardrail). Não envie CPF, cartão ou dados pessoais no chat."
+# ponytail: stopword list tiny on purpose; a real bot would use embeddings
+STOPWORDS = {"como", "para", "meu", "minha", "uma", "que", "com", "por", "dos", "das", "nos", "pelo", "pela", "sobre"}
+
+
+@dataclass
+class Snippet:
+    id: str
+    title: str
+    text: str
+
+
+@dataclass
+class BotAnswer:
+    question: str
+    answer: str
+    trace_id: str | None
+    span_id: str | None
+    snippets: list[Snippet] = field(default_factory=list)
+    blocked: bool = False
+
+
+def load_kb(path: Path = Path("data/kb.jsonl")) -> list[Snippet]:
+    return [Snippet(**json.loads(line)) for line in path.read_text().splitlines() if line.strip()]
+
+
+def _tokens(text: str) -> set[str]:
+    plain = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+    return {t for t in re.findall(r"[a-z0-9]+", plain) if len(t) > 2 and t not in STOPWORDS}
+
+
+def retrieve(question: str, kb: list[Snippet], k: int = 2) -> list[Snippet]:
+    q = _tokens(question)
+    scored = [(len(q & _tokens(s.title + " " + s.text)), i, s) for i, s in enumerate(kb)]
+    ranked = sorted((x for x in scored if x[0] > 0), key=lambda x: (-x[0], x[1]))
+    return [s for _, _, s in ranked[:k]]
+
+
+def system_prompt(version: str, snippets: list[Snippet]) -> str:
+    base = Path(f"prompts/bot_{version}.txt").read_text()
+    trechos = "\n\n".join(f"[{s.title}]\n{s.text}" for s in snippets) or "(nenhum trecho encontrado)"
+    return f"{base}\n\nTrechos da central de ajuda:\n{trechos}"
+
+
+def ask(
+    question: str,
+    cfg: Config,
+    run_id: str,
+    source: str,
+    prompt_version: str = "v1",
+    client: httpx.Client | None = None,
+) -> BotAnswer:
+    snippets = retrieve(question, load_kb())
+    body = {
+        "model": cfg.model,
+        "messages": [
+            {"role": "system", "content": system_prompt(prompt_version, snippets)},
+            {"role": "user", "content": question},
+        ],
+        "metadata": {"demo": "true", "demo_run": run_id, "source": source, "prompt_version": prompt_version},
+        # o juiz roda só nas requisições da demo, nunca no tráfego real do Stage
+        "guardrails": [{"id": cfg.name("judge-atendimento"), "execute_on": "output"}],
+    }
+    http = client or httpx.Client(timeout=60)
+    r = http.post(
+        cfg.base_url + "/v3/router/chat/completions",
+        json=body,
+        headers={"Authorization": f"Bearer {cfg.api_key}"},
+    )
+    ids = r.headers.get("x-toqan-trace-id"), r.headers.get("x-toqan-trace-span-id")
+    if r.status_code >= 400 and r.status_code != 401 and "guardrail" in r.text.lower():
+        return BotAnswer(question, BLOCKED_ANSWER, *ids, snippets, blocked=True)
+    if r.status_code >= 400:
+        raise ToqanError(r.status_code, r.text, REGION_HINT if r.status_code == 401 else None)
+    answer = r.json()["choices"][0]["message"]["content"]
+    return BotAnswer(question, answer, *ids, snippets)

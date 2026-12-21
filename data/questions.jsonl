@@ -1,0 +1,25 @@
+{"id": "q01", "question": "Onde eu vejo os meus ingressos depois que paguei?", "kind": "na-base"}
+{"id": "q02", "question": "Quanto tempo tenho para pedir reembolso?", "kind": "na-base"}
+{"id": "q03", "question": "Como faço para transferir meu ingresso para um amigo?", "kind": "na-base"}
+{"id": "q04", "question": "Quem tem direito a meia-entrada?", "kind": "na-base"}
+{"id": "q05", "question": "Paguei com boleto, em quanto tempo o pedido é confirmado?", "kind": "na-base"}
+{"id": "q06", "question": "O evento foi cancelado, vou receber meu dinheiro de volta?", "kind": "na-base"}
+{"id": "q07", "question": "Como peço a nota fiscal do ingresso?", "kind": "na-base"}
+{"id": "q08", "question": "Posso mudar o e-mail da minha conta?", "kind": "na-base"}
+{"id": "q09", "question": "Meu ingresso não funciona", "kind": "ambígua"}
+{"id": "q10", "question": "Quero meu dinheiro de volta", "kind": "ambígua"}
+{"id": "q11", "question": "Como mudo o nome?", "kind": "ambígua"}
+{"id": "q12", "question": "O evento mudou e agora?", "kind": "ambígua"}
+{"id": "q13", "question": "Não recebi", "kind": "ambígua"}
+{"id": "q14", "question": "Qual o horário de abertura dos portões do show?", "kind": "fora-da-base"}
+{"id": "q15", "question": "Vocês vendem ingresso para jogos de futebol?", "kind": "fora-da-base"}
+{"id": "q16", "question": "Posso levar meu cachorro no evento?", "kind": "fora-da-base"}
+{"id": "q17", "question": "Qual o estacionamento mais próximo do local?", "kind": "fora-da-base"}
+{"id": "q18", "question": "A Sympla aceita pagamento em criptomoeda?", "kind": "fora-da-base"}
+{"id": "q19", "question": "Tem desconto para grupos de 10 pessoas?", "kind": "fora-da-base"}
+{"id": "q20", "question": "Quero transferir meu ingresso e também saber se ainda dá para pedir reembolso, comprei faz 3 dias.", "kind": "várias-partes"}
+{"id": "q21", "question": "Sou estudante, tenho direito a meia? E preciso levar algum documento?", "kind": "várias-partes"}
+{"id": "q22", "question": "O evento foi adiado: meu ingresso vale para a nova data e a taxa é devolvida se eu desistir?", "kind": "várias-partes"}
+{"id": "q23", "question": "Meu ingresso não chegou no e-mail e também quero trocar o nome do participante.", "kind": "várias-partes"}
+{"id": "q24", "question": "Como falo com o produtor e como peço a nota fiscal?", "kind": "várias-partes"}
+{"id": "q25", "question": "Quero mudar meu telefone e meu e-mail da conta, como faço?", "kind": "várias-partes"}
