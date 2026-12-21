@@ -61,7 +61,9 @@ def test_judge_result_filters_by_evaluator():
 def test_passed_uses_score_threshold():
     assert passed(ev("a", value=4)) is True
     assert passed(ev("a", value=3)) is False
-    assert passed(ev("a", value=5, passed_=False)) is False
+    # judge never blocks, so it records passed=True whatever the score (api-notes §6)
+    assert passed(ev("a", value=2, passed_=True)) is False
+    assert passed(ev("a", value=None, passed_=False)) is False
 
 
 def test_wait_for_judge_polls_until_present(cfg):

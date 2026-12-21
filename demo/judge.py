@@ -47,7 +47,10 @@ def judge_result(evals: list[Evaluation], judge_id: str) -> Evaluation | None:
 
 
 def passed(ev: Evaluation) -> bool:
-    return ev.passed if ev.passed is not None else float(ev.value) >= PASS_SCORE
+    # Score wins: the demo judge never blocks, so Toqan records passed=True whatever the score.
+    if isinstance(ev.value, (int, float)) and not isinstance(ev.value, bool):
+        return ev.value >= PASS_SCORE
+    return bool(ev.passed)
 
 
 def wait_for_judge(api, trace_id, judge_id, timeout_s: float = 120, poll_s: float = 5, sleep=time.sleep):
