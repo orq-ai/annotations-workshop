@@ -43,4 +43,7 @@ def save_snapshot(name: str, data, base: Path = SNAPSHOTS) -> Path:
 
 
 def load_snapshot(name: str, base: Path = SNAPSHOTS):
-    return json.loads((base / f"{name}.json").read_text(encoding="utf-8"))
+    path = base / f"{name}.json"
+    if not path.exists():
+        raise SystemExit(f"sem snapshot {path} — no ensaio, rode o script com --save-snapshot")
+    return json.loads(path.read_text(encoding="utf-8"))

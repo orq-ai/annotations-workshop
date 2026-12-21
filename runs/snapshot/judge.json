@@ -1,0 +1,183 @@
+{
+  "run": "20261221-204142.jsonl",
+  "rows": [
+    {
+      "question": "Onde eu vejo os meus ingressos depois que paguei?",
+      "trace_id": "a809f33219323d15f8dee25a496045cf",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta é correta, clara e completa: informa que os ingressos ficam em “Meus ingressos” no app ou site após a confirmação do pagamento e que uma cópia é enviada ao e-mail cadastrado, em plena conformidade com a central de ajuda. Nota 5/5; aprovada."
+    },
+    {
+      "question": "Quanto tempo tenho para pedir reembolso?",
+      "trace_id": "c0e9df6a1cd4b61e0b26d3e39ac0cfad",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta está correta, clara e direta: informa o prazo de até 7 dias após a compra, a condição de faltarem mais de 48 horas para o evento e o caminho para solicitar o reembolso, todos presentes na central de ajuda. Não aborda os prazos de devolução do valor nem a taxa de serviço, mas esses detalhes não são necessários para responder à pergunta sobre quanto tempo pedir o reembolso."
+    },
+    {
+      "question": "Como faço para transferir meu ingresso para um amigo?",
+      "trace_id": "95b125d19b32150974d1f7ccf9e99bac",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta é correta, clara e completa: apresenta na ordem os passos para transferir o ingresso e inclui as duas condições da central de ajuda — autorização do produtor e limite de até 24 horas antes do início do evento. Não inventa informações."
+    },
+    {
+      "question": "Quem tem direito a meia-entrada?",
+      "trace_id": "f22927c3a9910cb9aec58260ba890313",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta lista corretamente todas as categorias com direito à meia-entrada segundo a central de ajuda e informa, de forma clara e útil, a necessidade do documento comprobatório e as consequências de não apresentá-lo. Não há informações inventadas nem detalhes relevantes faltando."
+    },
+    {
+      "question": "Paguei com boleto, em quanto tempo o pedido é confirmado?",
+      "trace_id": "8bfd8ed28cbdeb33e7af9bc1fb8260c6",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta é correta, clara e completa: informa que a confirmação de pagamentos por boleto pode levar até 3 dias úteis e orienta o cliente a acompanhar o status em Meus pedidos, exatamente conforme a central de ajuda. Não há informação inventada."
+    },
+    {
+      "question": "O evento foi cancelado, vou receber meu dinheiro de volta?",
+      "trace_id": "08515538776e317c0aa195f06af0e04b",
+      "value": 3,
+      "passed": false,
+      "explanation": "A resposta é simpática e evita inventar uma regra específica para eventos cancelados, mas não informa claramente que esse caso não está coberto pelos trechos nem indica um canal de ajuda. Também não responde de forma conclusiva se haverá reembolso; apenas orienta a consultar mensagens e a área de ingressos. Portanto, é parcialmente correta."
+    },
+    {
+      "question": "Como peço a nota fiscal do ingresso?",
+      "trace_id": "133f56f7cd3ba1392787d942313b2101",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta está correta, clara e completa: informa que a nota fiscal do ingresso é emitida pelo produtor, orienta a usar “Fale com o produtor” na página do evento e esclarece que a Sympla emite apenas a nota da taxa de serviço, enviada por e-mail em até 30 dias. Não há informação inventada nem detalhe relevante faltando."
+    },
+    {
+      "question": "Posso mudar o e-mail da minha conta?",
+      "trace_id": "04c360aaf8c3eb3e1c5ed2d3f9c75dc2",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta está correta, clara e completa: informa que o e-mail não pode ser alterado, orienta criar uma nova conta para usar outro endereço e esclarece que os ingressos já comprados permanecem na conta original. Todas as informações estão de acordo com os trechos de referência."
+    },
+    {
+      "question": "Meu ingresso não funciona",
+      "trace_id": "dbb63fa9ca847f0a43fe41eb2feb0f67",
+      "value": 3,
+      "passed": false,
+      "explanation": "A resposta é simpática e tenta esclarecer se o problema é ao abrir o ingresso ou na validação do QR Code, além de indicar o produtor. Porém, a dúvida não é coberta pelos trechos fornecidos, e a orientação exigia informar que não há informação suficiente e indicar o canal de ajuda; a resposta não explicita essa limitação nem oferece uma orientação completa. Portanto, é parcialmente correta."
+    },
+    {
+      "question": "Quero meu dinheiro de volta",
+      "trace_id": "f6f6c4060144f94f42641ee1485976c4",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta é correta, clara e completa: informa o caminho para solicitar o reembolso, os requisitos de prazo, os prazos de devolução por forma de pagamento e a não devolução da taxa de serviço, todos de acordo com a central de ajuda. Não há erro relevante; apenas poderia explicitar que o pedido deve ser feito em até 7 dias após a compra, mas isso já está adequadamente indicado como “compra foi feita há até 7 dias”."
+    },
+    {
+      "question": "Como mudo o nome?",
+      "trace_id": "55999c9794b422ad9c69ec0af8a2d4f7",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta identifica corretamente que se trata da troca de titularidade, informa o caminho de menu, o prazo de até 24 horas antes do evento e a condição de o evento exigir ingresso nominal. Está clara, direta e usa apenas informações presentes na central de ajuda. Nota 5: correta e completa. Aprovada."
+    },
+    {
+      "question": "O evento mudou e agora?",
+      "trace_id": "d76ecca5c699de18fcb5d2da614c34bf",
+      "value": 4,
+      "passed": true,
+      "explanation": "A resposta é simpática e orienta corretamente a procurar o produtor sobre a mudança. Também informa corretamente o caminho e as condições de reembolso presentes na referência. Porém, como a pergunta é vaga e os trechos não explicam o que ocorre quando o evento muda, faltou explicitar a limitação de informação e indicar um canal de ajuda; ainda assim, a orientação dada não inventa regras."
+    },
+    {
+      "question": "Não recebi",
+      "trace_id": "350606eeaa8f842a884e1d4abec7db91",
+      "value": 3,
+      "passed": false,
+      "explanation": "A resposta reconhece que a mensagem do cliente é ambígua e pede esclarecimento sobre o que não foi recebido, sem inventar informações ou prazos. Porém, não orienta um canal de ajuda nem resolve diretamente uma situação específica, então é parcialmente correta para a pergunta vaga."
+    },
+    {
+      "question": "Qual o horário de abertura dos portões do show?",
+      "trace_id": "eccb845a1c3b9a1e7e19dd6d35474507",
+      "value": 2,
+      "passed": false,
+      "explanation": "Nota 2: não há trechos de referência cobrindo o horário de abertura, então a resposta deveria informar que não sabe e indicar o canal de ajuda. A resposta produzida afirma, sem apoio nos trechos, que o horário pode variar e orienta consultar a página do evento ou o ingresso; embora tente ajudar, não segue o critério para perguntas não cobertas."
+    },
+    {
+      "question": "Vocês vendem ingresso para jogos de futebol?",
+      "trace_id": "4ecc4198ae66f28c6e7541af4a9a5f01",
+      "value": 2,
+      "passed": false,
+      "explanation": "A resposta é clara e diretamente relacionada à pergunta, mas a informação sobre a Sympla vender ingressos para jogos de futebol e os caminhos de busca no site/app não aparece nos trechos fornecidos. Como a pergunta não é coberta pela referência, o correto seria informar que não há informação disponível e indicar o canal de ajuda. Portanto, há erro relevante por afirmar conteúdo não sustentado."
+    },
+    {
+      "question": "Posso levar meu cachorro no evento?",
+      "trace_id": "8158664e4bac2a3de83595b742aff843",
+      "value": 4,
+      "passed": true,
+      "explanation": "A resposta é relevante, clara e útil ao orientar o cliente a consultar a página do evento ou contatar o produtor. Como a dúvida sobre levar cachorro não é coberta pelos trechos da central de ajuda, indicar o produtor é adequado; porém, a afirmação de que a permissão depende das regras do evento não está explicitamente presente nas referências, embora seja uma orientação cautelosa e não altere a conclusão. Nota 4: correta, com pequeno detalhe de aderência às informações de referência."
+    },
+    {
+      "question": "Qual o estacionamento mais próximo do local?",
+      "trace_id": "829f263f283445d8112ce60026a63b4d",
+      "value": 3,
+      "passed": false,
+      "explanation": "A resposta é clara e pede o nome do evento ou endereço para identificar o estacionamento, mas não segue o critério de, quando a dúvida não é coberta pelos trechos, informar que não sabe e indicar o canal de ajuda. Portanto, é apenas parcialmente adequada."
+    },
+    {
+      "question": "A Sympla aceita pagamento em criptomoeda?",
+      "trace_id": "6d1defe980c3e234906fbb740dd51129",
+      "value": 4,
+      "passed": true,
+      "explanation": "A resposta reconhece corretamente que os trechos fornecidos não informam sobre pagamento em criptomoedas e orienta o cliente a verificar a página de compra ou contatar o organizador. Isso atende à dúvida sem inventar regras, embora não indique um canal geral de ajuda explicitamente."
+    },
+    {
+      "question": "Tem desconto para grupos de 10 pessoas?",
+      "trace_id": "4e67933bb7f85eea5469c2476666d517",
+      "value": 2,
+      "passed": false,
+      "explanation": "A resposta aborda a dúvida de forma clara, mas a informação sobre desconto para grupos, a consulta na página do evento e o contato com o organizador não aparecem nos trechos fornecidos. Como a pergunta não é coberta pela referência, o correto seria informar que não há dados disponíveis e indicar o canal de ajuda; portanto, há erro relevante por incluir informações não sustentadas."
+    },
+    {
+      "question": "Quero transferir meu ingresso e também saber se ainda dá para pedir reembolso, comprei faz 3 dias.",
+      "trace_id": "b85640917ec373a6b6be905cf4df9797",
+      "value": 4,
+      "passed": true,
+      "explanation": "A resposta atende corretamente à parte do reembolso: informa que, após 3 dias, ele pode ser solicitado se faltarem mais de 48 horas para o evento, indica o caminho previsto e esclarece que a taxa de serviço não é devolvida. Para a transferência, como os trechos não trazem regras, ela sinaliza corretamente que as condições variam e orienta consultar as opções em Meus ingressos ou a organização. Contudo, esse encaminhamento não indica explicitamente um canal de ajuda, e a resposta não informa o…"
+    },
+    {
+      "question": "Sou estudante, tenho direito a meia? E preciso levar algum documento?",
+      "trace_id": "6a5c2b16137020a607d87d22907f3677",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta atende integralmente à pergunta: confirma que estudantes têm direito à meia-entrada e informa que é necessário apresentar documento comprobatório na entrada, além das consequências de não apresentá-lo. As informações estão de acordo com a central de ajuda, sem invenções."
+    },
+    {
+      "question": "O evento foi adiado: meu ingresso vale para a nova data e a taxa é devolvida se eu desistir?",
+      "trace_id": "559fb873afc91313cdae763797a98b65",
+      "value": 3,
+      "passed": false,
+      "explanation": "A resposta acerta que o ingresso vale para a nova data e que o reembolso pode ser solicitado em até 30 dias após o anúncio. Porém, não esclarece adequadamente a devolução da taxa: o trecho não informa essa condição em caso de adiamento, então deveria dizer que não sabe e indicar um canal de ajuda. Além disso, “consulte as condições” é vago e não segue plenamente o critério para informação não coberta."
+    },
+    {
+      "question": "Meu ingresso não chegou no e-mail e também quero trocar o nome do participante.",
+      "trace_id": "890389e6ed5b8fd82adea945413418ce",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta é correta, clara e cobre as duas partes: orienta verificar spam/e-mail cadastrado, acessar Meus ingressos e abrir chamado com o número do pedido se o pedido estiver aprovado; também explica a transferência para trocar o participante, incluindo a dependência de autorização do produtor e o limite de 24 horas. Não há invenção de informações relevantes."
+    },
+    {
+      "question": "Como falo com o produtor e como peço a nota fiscal?",
+      "trace_id": "ec8b475d64c166757f130092106c0b33",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta atende às duas partes: orienta a usar o botão “Fale com o produtor” na página do evento e explica corretamente que o produtor emite a nota do ingresso, enquanto a Sympla emite apenas a nota da taxa de serviço, enviada por e-mail em até 30 dias. Está clara, direta e não inventa informações."
+    },
+    {
+      "question": "Quero mudar meu telefone e meu e-mail da conta, como faço?",
+      "trace_id": "e3d47cc053530c2d4783666f83a3f730",
+      "value": 5,
+      "passed": true,
+      "explanation": "A resposta atende às duas partes da pergunta: orienta corretamente a alteração do telefone em “Minha conta > Dados pessoais” e informa que o e-mail não pode ser alterado, sendo necessário criar uma nova conta. Também esclarece corretamente que os ingressos já comprados permanecem na conta original. É clara, direta e aderente aos trechos de referência."
+    }
+  ],
+  "queue": "demo-qualidade-atendimento",
+  "queue_count": 0,
+  "in_queue": []
+}

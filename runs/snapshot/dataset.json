@@ -1,0 +1,77 @@
+[
+  {
+    "question": "Quanto tempo tenho para pedir reembolso?",
+    "expected_output": "Você pode pedir reembolso em até 7 dias após a compra, desde que falte mais de 48 horas para o evento, em Meus ingressos > Solicitar reembolso. A taxa de serviço não é reembolsada.",
+    "source": "golden"
+  },
+  {
+    "question": "Como faço para transferir meu ingresso para um amigo?",
+    "expected_output": "Em Meus ingressos, escolha o ingresso, toque em Transferir e informe nome e e-mail do seu amigo. Só funciona se o produtor permitir e até 24 horas antes do evento.",
+    "source": "golden"
+  },
+  {
+    "question": "Quem tem direito a meia-entrada?",
+    "expected_output": "Estudantes, pessoas com deficiência e acompanhante, jovens de baixa renda com ID Jovem e pessoas com 60 anos ou mais. Leve o documento que comprova o direito para a entrada.",
+    "source": "golden"
+  },
+  {
+    "question": "Paguei com boleto, em quanto tempo o pedido é confirmado?",
+    "expected_output": "O boleto é confirmado em até 3 dias úteis. Se continuar Pendente depois disso, o pedido é cancelado automaticamente.",
+    "source": "golden"
+  },
+  {
+    "question": "O evento foi cancelado, vou receber meu dinheiro de volta?",
+    "expected_output": "Sim. Em evento cancelado o reembolso é integral, incluindo a taxa de serviço, e é feito automaticamente em até 30 dias.",
+    "source": "golden"
+  },
+  {
+    "question": "Como peço a nota fiscal do ingresso?",
+    "expected_output": "A nota do ingresso é emitida pelo produtor: peça pelo botão Fale com o produtor na página do evento. A Sympla só emite nota da taxa de serviço, enviada por e-mail em até 30 dias.",
+    "source": "golden"
+  },
+  {
+    "question": "Posso mudar o e-mail da minha conta?",
+    "expected_output": "Não. O e-mail da conta não pode ser alterado; para usar outro e-mail é preciso criar uma nova conta, e os ingressos já comprados ficam na conta original.",
+    "source": "golden"
+  },
+  {
+    "question": "Qual o horário de abertura dos portões do show?",
+    "expected_output": "Não tenho essa informação. Horários são definidos pelo produtor: fale com ele pelo botão Fale com o produtor na página do evento.",
+    "source": "golden"
+  },
+  {
+    "question": "Posso levar meu cachorro no evento?",
+    "expected_output": "Não tenho essa informação. As regras de entrada são do produtor; pergunte pelo botão Fale com o produtor na página do evento.",
+    "source": "golden"
+  },
+  {
+    "question": "A Sympla aceita pagamento em criptomoeda?",
+    "expected_output": "Não encontrei essa informação na central de ajuda, então não posso confirmar. Veja as formas de pagamento na tela de compra do evento.",
+    "source": "golden"
+  },
+  {
+    "question": "Quero transferir meu ingresso e também saber se ainda dá para pedir reembolso, comprei faz 3 dias.",
+    "expected_output": "Transferência: em Meus ingressos > Transferir, se o produtor permitir e até 24 horas antes do evento. Reembolso: como a compra tem 3 dias, ainda dá, desde que falte mais de 48 horas para o evento; peça em Meus ingressos > Solicitar reembolso.",
+    "source": "golden"
+  },
+  {
+    "question": "Sou estudante, tenho direito a meia? E preciso levar algum documento?",
+    "expected_output": "Sim, estudantes têm direito à meia-entrada. Leve o documento que comprova (carteira de estudante) para a entrada; sem ele será cobrada a diferença ou o acesso pode ser negado.",
+    "source": "golden"
+  },
+  {
+    "question": "O evento foi adiado: meu ingresso vale para a nova data e a taxa é devolvida se eu desistir?",
+    "expected_output": "Sim, o ingresso vale para a nova data. Se não puder ir, peça reembolso em até 30 dias após o anúncio da nova data. A central não diz se a taxa de serviço é devolvida nesse caso, então não posso confirmar.",
+    "source": "golden"
+  },
+  {
+    "question": "Meu ingresso não chegou no e-mail e também quero trocar o nome do participante.",
+    "expected_output": "Confira o spam e o e-mail cadastrado; o ingresso sempre fica em Meus ingressos. Para trocar o nome: Meus ingressos > Editar participante, até 24 horas antes, só em eventos com ingresso nominal.",
+    "source": "golden"
+  },
+  {
+    "question": "Quero mudar meu telefone e meu e-mail da conta, como faço?",
+    "expected_output": "O telefone você muda em Minha conta > Dados pessoais. O e-mail não pode ser alterado; seria preciso criar uma nova conta.",
+    "source": "golden"
+  }
+]

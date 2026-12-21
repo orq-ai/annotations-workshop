@@ -32,3 +32,12 @@ def test_latest_run_none_when_empty(tmp_path):
 def test_snapshot_roundtrip(tmp_path):
     runs.save_snapshot("judge", [{"score": 5}], base=tmp_path)
     assert runs.load_snapshot("judge", base=tmp_path) == [{"score": 5}]
+
+
+def test_load_missing_snapshot_exits_with_message(tmp_path):
+    import pytest
+
+    from demo.runs import load_snapshot
+
+    with pytest.raises(SystemExit, match="--save-snapshot"):
+        load_snapshot("experiment", base=tmp_path)

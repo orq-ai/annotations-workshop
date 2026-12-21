@@ -62,7 +62,7 @@ Tests use `httpx.MockTransport` everywhere: `ToqanAPI` and the OpenAI client bot
 
 ### Task 0: API discovery (spike, gate)
 
-No TDD; this task produces facts the later tasks consume. Use the Stage key in `/Users/arian/.toqan-sympla-annotation-key` via env var only; never write it to a file in the repo. GET/search only, plus the single write in step 4 on a demo trace.
+No TDD; this task produces facts the later tasks consume. Use the Stage key (file path given out of band) via env var only; never write it to a file in the repo. GET/search only, plus the single write in step 4 on a demo trace.
 
 **Files:**
 - Create: `docs/api-notes.md`
