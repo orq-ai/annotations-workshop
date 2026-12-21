@@ -60,6 +60,17 @@ def system_prompt(version: str, snippets: list[Snippet]) -> str:
     return f"{base}\n\nTrechos da central de ajuda:\n{format_snippets(snippets)}"
 
 
+def output_text(resp: dict) -> str:
+    """Responses API text: message items → output_text parts (Toqan sends no `output_text` shortcut)."""
+    return "".join(
+        c.get("text", "")
+        for o in resp.get("output") or []
+        if o.get("type") == "message"
+        for c in o.get("content") or []
+        if c.get("type") == "output_text"
+    )
+
+
 def ask(
     question: str,
     cfg: Config,
@@ -71,17 +82,14 @@ def ask(
     snippets = retrieve(question, load_kb())
     body = {
         "model": cfg.model,
-        "messages": [
-            {"role": "system", "content": system_prompt(prompt_version, snippets)},
-            {"role": "user", "content": question},
-        ],
+        "instructions": system_prompt(prompt_version, snippets),
+        "input": question,
         "metadata": {"demo": "true", "demo_run": run_id, "source": source, "prompt_version": prompt_version},
-        # o juiz roda só nas requisições da demo, nunca no tráfego real do Stage
-        "guardrails": [{"id": cfg.name("judge-atendimento"), "execute_on": "output"}],
+        # no per-request guardrails: /responses accepts but ignores them; demo.judge.evaluate runs the judge
     }
     http = client or httpx.Client(timeout=60)
     r = http.post(
-        cfg.base_url + "/v3/router/chat/completions",
+        cfg.base_url + "/v3/router/responses",
         json=body,
         headers={"Authorization": f"Bearer {cfg.api_key}"},
     )
@@ -90,5 +98,5 @@ def ask(
         return BotAnswer(question, BLOCKED_ANSWER, *ids, snippets, blocked=True)
     if r.status_code >= 400:
         raise ToqanError(r.status_code, r.text, REGION_HINT if r.status_code in (401, 403) else None)
-    answer = r.json()["choices"][0]["message"]["content"]
+    answer = output_text(r.json())
     return BotAnswer(question, answer, *ids, snippets)

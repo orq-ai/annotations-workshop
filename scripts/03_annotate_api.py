@@ -3,7 +3,8 @@
 uv run scripts/03_annotate_api.py                 # último run
 uv run scripts/03_annotate_api.py --run runs/X.jsonl
 
-Anota 3 respostas (qualidade + problemas + resposta ideal) e corrige uma nota do juiz.
+Anota 3 respostas (qualidade + problemas + resposta ideal).
+(Correção de nota do juiz fica de fora: com a Responses API a nota não é gravada no trace.)
 """
 
 import argparse
@@ -15,10 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rich.console import Console
 
-from demo.annotations import correction, post_annotations, standard
-from demo.checks import judge_key
+from demo.annotations import post_annotations, standard
 from demo.config import Config
-from demo.judge import find_evaluations, judge_result, passed
 from demo.runs import latest_run, read_jsonl
 from demo.toqan import ToqanAPI, ToqanError, run_cli
 
@@ -64,17 +63,6 @@ def main() -> None:
             entries.append(standard(cfg.name("resposta-ideal"), ideal))
         send(row, entries, f"anotação · {row['question'][:50]}")
 
-    judge_id = api.mcp("get_llm_eval", {"key": judge_key(cfg)})["_id"]
-    for row in rows:
-        ev = judge_result(find_evaluations(api, row["trace_id"]), judge_id)
-        if not ev:
-            continue
-        flipped = 2 if passed(ev) else 5
-        why = f"Atendente discorda do juiz (nota {ev.value} → {flipped}): revisão humana da resposta."
-        send(row, [correction(ev.id, flipped, why)], f"correção do juiz · {row['question'][:50]}")
-        break
-    else:
-        c.print("nenhum resultado do juiz ainda — rode de novo em alguns segundos para a correção")
     print(f"log local: {log}")
 
 

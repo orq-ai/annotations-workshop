@@ -56,8 +56,6 @@
   textarea, input, select { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: var(--sp-sm); background: var(--card); color: var(--ink); }
   textarea { width: 100%; min-height: 64px; }
   .count { font-size: 12px; color: var(--mute); margin-left: auto; }
-  .fix { display: grid; gap: var(--sp-sm); padding: var(--sp-md); background: var(--bg); border-radius: 8px; }
-  .fix input { flex: 1; min-width: 200px; }
   .err { color: var(--bad); font-size: 13px; }
   pre { background: oklch(22% 0.02 260); color: oklch(88% 0.01 260); font-size: 12px; line-height: 1.55; padding: var(--sp-md);
         border-radius: 6px; overflow: auto; margin: 0; max-height: 240px; }
@@ -86,8 +84,8 @@
     <ol>
       <li>Faça uma pergunta como cliente (ou clique num exemplo embaixo).</li>
       <li>O bot responde; em 10–30 s o juiz dá a nota e diz por quê.</li>
-      <li>Abra <b>Revisar</b> para anotar como atendente ou corrigir o juiz.</li>
-      <li>No Toqan (à direita): reprovadas caem na fila; respostas ideais viram dataset.</li>
+      <li>Nota &lt; 4 vai direto para a fila de revisão no Toqan.</li>
+      <li>Abra <b>Revisar</b> para anotar como atendente; respostas ideais viram dataset.</li>
     </ol>
   </details>
   <div id="thread"><p class="empty">Nenhuma pergunta ainda.</p></div>
@@ -119,11 +117,6 @@
           <div class="row problems"><span class="label">Problemas</span></div>
           <textarea class="ideal" maxlength="3000" placeholder="Resposta ideal (opcional)"></textarea>
           <div class="row"><button class="primary send">Enviar anotação</button><span class="count">0/3000</span></div>
-          <div class="fix" hidden>
-            <div class="row"><span class="label">Discorda do juiz?</span>
-              nova nota <select class="newscore"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-            <div class="row"><input class="reason" placeholder="Por quê?" value="Atendente discorda do juiz."><button class="correct">Corrigir juiz</button></div>
-          </div>
           <span class="err"></span>
           <pre class="last" hidden></pre>
         </div>
@@ -238,18 +231,12 @@ async function pollJudge(el, m) {
   const started = Date.now();
   while (Date.now() - started < 120000) {
     let j;
-    try { j = await api("/api/judge/" + m.trace_id); } catch { j = { status: "pending" }; }
+    try { j = await api("/api/judge/" + m.trace_id); } catch (err) { chip.textContent = "juiz falhou: " + err.message; return; }
     if (j.status === "done") {
       chip.textContent = `nota ${j.score} · ${j.passed ? "aprovada" : "reprovada"}`;
       chip.classList.add(j.passed ? "ok" : "bad");
       $(".why", el).textContent = j.explanation || "";
-      const fix = $(".fix", el);
-      fix.hidden = false;
-      $(".newscore", el).value = String(j.passed ? 2 : 5);
-      $(".correct", el).onclick = () => send(el, "/api/correct", {
-        trace_id: m.trace_id, span_id: m.span_id, evaluation_id: j.evaluation_id,
-        value: Number($(".newscore", el).value), explanation: $(".reason", el).value.trim() || null,
-      });
+      if (j.queued) chip.textContent += " → fila de revisão";
       return;
     }
     await new Promise((r) => setTimeout(r, 3000));

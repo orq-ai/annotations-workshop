@@ -86,11 +86,10 @@ def test_check_missing_judge(cfg):
     assert items["juiz"].ok is False
 
 
-def test_automation_is_always_a_ui_todo(cfg):
-    rec = Recorder(make_handler())
-    items = by_name(check(ToqanAPI(cfg, rec.client()), cfg))
-    assert items["automação"].ok is None
-    assert "demo-reprovadas-para-revisao" in items["automação"].detail
+def test_no_automation_item(cfg):
+    # failed answers reach the queue via API (demo.judge.judge_and_route), no UI automation needed
+    items = by_name(check(ToqanAPI(cfg, Recorder(make_handler()).client()), cfg))
+    assert "automação" not in items
 
 
 def test_check_explains_401(cfg):

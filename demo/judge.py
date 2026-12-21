@@ -1,4 +1,5 @@
-"""Read the demo judge's score for a trace (via MCP list_traces; REST has no eval values)."""
+"""Demo judge: run it on the bot's span (evaluate), route failures to the review queue,
+and read evaluations stored on a trace (MCP list_traces; REST has no eval values)."""
 
 from __future__ import annotations
 
@@ -6,7 +7,9 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from demo.toqan import ToqanAPI
+from demo.toqan import ToqanAPI, ToqanError
+
+NOT_INDEXED_HINT = "span ainda não indexado no Toqan, tente de novo em alguns segundos"
 
 PASS_SCORE = 4
 
@@ -43,11 +46,6 @@ def find_evaluations(api: ToqanAPI, trace_id: str) -> list[Evaluation]:
     ]
 
 
-def judge_result(evals: list[Evaluation], judge_id: str) -> Evaluation | None:
-    mine = [e for e in evals if e.evaluator_id == judge_id]
-    return mine[-1] if mine else None  # ids are random hex; API lists by started_at
-
-
 def passed(ev: Evaluation) -> bool:
     # Score wins: the demo judge never blocks, so Toqan records passed=True whatever the score.
     if isinstance(ev.value, (int, float)) and not isinstance(ev.value, bool):
@@ -55,23 +53,28 @@ def passed(ev: Evaluation) -> bool:
     return bool(ev.passed)
 
 
-def wait_for_judge(api, trace_id, judge_id, timeout_s: float = 120, poll_s: float = 5, sleep=time.sleep):
-    # ponytail: counts sleep time only, not request latency; fine for a 2-minute demo wait
-    waited = 0.0
-    while True:
-        ev = judge_result(find_evaluations(api, trace_id), judge_id)
-        if ev or waited + poll_s > timeout_s:
-            return ev
-        sleep(poll_s)
-        waited += poll_s
+def evaluate(api: ToqanAPI, trace_id: str, span_id: str, judge_id: str,
+             retries: int = 10, backoff_s: float = 2.0, sleep=time.sleep) -> Evaluation:
+    """Run the judge on the bot's span. The score comes back here but is NOT stored on that trace
+    (Toqan /responses ignores per-request guardrails and automations can't apply evaluators yet)."""
+    # a fresh span takes 5–20 s to be ready: 404 "trace (span) not found" / "source span payload has expired",
+    # 400 "trace has no supported execution to evaluate" — all transient, retried
+    for attempt in range(retries + 1):
+        try:
+            r = api.post(f"/v3/traces/{trace_id}/spans/{span_id}/evaluate", {"evaluator_id": judge_id})
+            break
+        except ToqanError as e:
+            not_ready = e.status == 404 or "no supported execution" in e.body
+            if not not_ready or attempt == retries:
+                raise ToqanError(e.status, e.body, e.hint or (NOT_INDEXED_HINT if not_ready else None)) from None
+            sleep(backoff_s)
+    return Evaluation("", r.get("evaluator_id", judge_id), r.get("value"), r.get("passed"), r.get("explanation"), "llm")
 
 
-def judge_all(api, trace_ids, judge_id, timeout_s: float = 120, poll_s: float = 5, sleep=time.sleep) -> dict:
-    """One wait budget for the whole run: after it is spent, each remaining trace gets a single look."""
-    slept = [0.0]
-
-    def counting(s):
-        slept[0] += s
-        sleep(s)
-
-    return {t: wait_for_judge(api, t, judge_id, max(0.0, timeout_s - slept[0]), poll_s, counting) for t in trace_ids}
+def judge_and_route(api: ToqanAPI, trace_id: str, span_id: str, judge_id: str, queue_id: str | None):
+    """Judge the answer; failed ones (score < 4) go to the review queue via API. Returns (evaluation, queued)."""
+    ev = evaluate(api, trace_id, span_id, judge_id)
+    queued = bool(queue_id) and not passed(ev)
+    if queued:
+        api.add_queue_items(queue_id, [{"trace_id": trace_id, "span_id": span_id}])
+    return ev, queued

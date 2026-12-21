@@ -80,3 +80,16 @@ Attaching `demo-judge-atendimento` this way runs it **only on requests that ask 
 
 Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 `{"items":[{"trace_id","span_id"}]}` — fallback if the automation does not fire.
+
+## 8. Responses API and the judge (2026-12-21)
+
+- Bot moved to `POST /v3/router/responses` (`instructions` + `input`; text at
+  `output[type=message].content[type=output_text].text`; same `x-toqan-trace-id` headers; `metadata` kept).
+- Per-request `guardrails` is a known parameter on `/responses` but the judge **never runs** (checked minutes later).
+- Automation action "Apply Evaluator" is *Coming soon* (UI), so automations can't run the judge.
+- `POST /v3/traces/{t}/spans/{s}/evaluate {evaluator_id}` → `{value, explanation, passed, trace_id/span_id of its own}`;
+  the evaluation is **not** attached to the bot's trace. Fresh spans need 5–20 s: retry 404 "trace (span) not found" /
+  "source span payload has expired" and 400 "trace has no supported execution to evaluate".
+- `POST /v3/evaluators/{id}/invoke` also exists (standalone, no trace).
+- Queue items via API: `POST /v2/annotation-queues/{id}/items {"items":[{trace_id, span_id}]}` → item has `trace_id`, `span_id`.
+- **Ruling:** judge via `evaluate` + queue via API; judge corrections dropped (no evaluation on the trace to anchor them).

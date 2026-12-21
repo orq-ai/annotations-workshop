@@ -27,10 +27,6 @@ def judge_key(cfg: Config) -> str:
     return cfg.name("judge-atendimento")
 
 
-def automation_name(cfg: Config) -> str:
-    return cfg.name("reprovadas-para-revisao")
-
-
 PROBE_RUN = "probe-0"  # trace da demo criado no Task 0 (docs/api-notes.md)
 
 
@@ -94,15 +90,6 @@ def check(api: ToqanAPI, cfg: Config) -> list[CheckItem]:
         detail = key if ok else f"Crie a definição {key} na UI: Sympla - Stage > Annotations"
         items.append(CheckItem(f"anotação {key}", ok, detail))
 
-    items.append(
-        CheckItem(
-            "automação",
-            None,
-            f"Confira na UI (Observability > Automations): {automation_name(cfg)} — "
-            f"filtro {judge_key(cfg)} < 4, amostragem 100%, ação Add to Annotation Queue → {queue_name(cfg)}. "
-            "Precisa existir ANTES do tráfego.",
-        )
-    )
     return items
 
 

@@ -1,4 +1,5 @@
-from demo.judge import Evaluation, find_evaluations, judge_result, passed, wait_for_judge
+import httpx
+from demo.judge import Evaluation, evaluate, find_evaluations, judge_and_route, passed
 from demo.toqan import ToqanAPI
 from tests.conftest import Recorder, mcp_result
 
@@ -52,11 +53,6 @@ def ev(id, evaluator_id=JUDGE, value=5, passed_=None):
     return Evaluation(id, evaluator_id, value, passed_, None, "llm")
 
 
-def test_judge_result_filters_by_evaluator():
-    evs = [ev("a", "guard", True, True), ev("b", JUDGE, 3), ev("c", JUDGE, 5), ev("d", "guard", True)]
-    assert judge_result(evs, JUDGE).id == "c"
-    assert judge_result([ev("a", "guard")], JUDGE) is None
-
 
 def test_passed_uses_score_threshold():
     assert passed(ev("a", value=4)) is True
@@ -66,28 +62,78 @@ def test_passed_uses_score_threshold():
     assert passed(ev("a", value=None, passed_=False)) is False
 
 
-def test_wait_for_judge_polls_until_present(cfg):
-    answers = iter([traces(GUARD), traces(GUARD, JUDGE_EV)])
-    rec = Recorder(lambda r: mcp_result(next(answers)))
+
+
+
+EVALUATE = {"type": "number", "value": 2, "trace_id": "own", "span_id": "own-s", "evaluator_id": JUDGE,
+            "passed": True, "explanation": "inventou um prazo"}  # live shape of /v3/traces/{t}/spans/{s}/evaluate
+
+
+def judge_handler(score):
+    def handle(r):
+        if r.url.path.endswith("/evaluate"):
+            return httpx.Response(200, json={**EVALUATE, "value": score})
+        if r.url.path.endswith("/items"):
+            return httpx.Response(200, json=[{"_id": "i1"}])
+        raise AssertionError(r.url.path)
+    return handle
+
+
+def test_evaluate_posts_to_span(cfg):
+    rec = Recorder(judge_handler(2))
+    ev = evaluate(api_for(rec, cfg), "t1", "s1", JUDGE)
+    assert rec.requests[0].url.path == "/br/v3/traces/t1/spans/s1/evaluate"
+    assert rec.json_bodies()[0] == {"evaluator_id": JUDGE}
+    assert (ev.value, ev.explanation, passed(ev)) == (2, "inventou um prazo", False)
+
+
+def test_judge_and_route_queues_failed_answer(cfg):
+    rec = Recorder(judge_handler(2))
+    ev, queued = judge_and_route(api_for(rec, cfg), "t1", "s1", JUDGE, "q1")
+    assert queued is True
+    assert rec.requests[1].url.path == "/br/v2/annotation-queues/q1/items"
+    assert rec.json_bodies()[1] == {"items": [{"trace_id": "t1", "span_id": "s1"}]}
+
+
+def test_judge_and_route_leaves_passed_answer(cfg):
+    rec = Recorder(judge_handler(5))
+    ev, queued = judge_and_route(api_for(rec, cfg), "t1", "s1", JUDGE, "q1")
+    assert queued is False and len(rec.requests) == 1
+
+
+def test_evaluate_retries_until_span_indexed(cfg):
+    answers = iter([httpx.Response(404, json={"code": 5, "message": "trace span not found"})] * 2
+                   + [httpx.Response(200, json=EVALUATE)])
+    rec = Recorder(lambda r: next(answers))
     sleeps = []
-    got = wait_for_judge(api_for(rec, cfg), "t1", JUDGE, sleep=sleeps.append)
-    assert got.id == "6cbf4efcdbaf7152"
-    assert sleeps == [5]
+    ev = evaluate(api_for(rec, cfg), "t1", "s1", JUDGE, sleep=sleeps.append)
+    assert ev.value == 2 and sleeps == [2.0, 2.0]
 
 
-def test_wait_for_judge_times_out(cfg):
-    rec = Recorder(lambda r: mcp_result(traces(GUARD)))
-    sleeps = []
-    assert wait_for_judge(api_for(rec, cfg), "t1", JUDGE, timeout_s=12, poll_s=5, sleep=sleeps.append) is None
-    assert len(rec.requests) == 3 and sleeps == [5, 5]
+def test_evaluate_gives_up_with_hint(cfg):
+    import pytest
+
+    from demo.toqan import ToqanError
+
+    rec = Recorder(lambda r: httpx.Response(404, json={"code": 5, "message": "trace span not found"}))
+    with pytest.raises(ToqanError) as e:
+        evaluate(api_for(rec, cfg), "t1", "s1", JUDGE, retries=3, sleep=lambda s: None)
+    assert "indexado" in e.value.hint and len(rec.requests) == 4
 
 
-def test_judge_all_shares_one_deadline(cfg):
-    from demo.judge import judge_all
+def test_evaluate_retries_execution_not_ready(cfg):
+    answers = iter([httpx.Response(400, json={"code": 3, "message": "trace has no supported execution to evaluate"}),
+                    httpx.Response(200, json=EVALUATE)])
+    rec = Recorder(lambda r: next(answers))
+    assert evaluate(api_for(rec, cfg), "t1", "s1", JUDGE, sleep=lambda s: None).value == 2
 
-    rec = Recorder(lambda r: mcp_result(traces(GUARD)))
-    sleeps = []
-    out = judge_all(api_for(rec, cfg), ["t1", "t2", "t3"], JUDGE, timeout_s=10, poll_s=5, sleep=sleeps.append)
-    assert out == {"t1": None, "t2": None, "t3": None}
-    assert sleeps == [5, 5]  # one 10 s budget for the whole run, not 10 s per row
-    assert len(rec.requests) == 5
+
+def test_evaluate_other_400_is_not_retried(cfg):
+    import pytest
+
+    from demo.toqan import ToqanError
+
+    rec = Recorder(lambda r: httpx.Response(400, json={"code": 3, "message": "evaluator not found"}))
+    with pytest.raises(ToqanError):
+        evaluate(api_for(rec, cfg), "t1", "s1", JUDGE, sleep=lambda s: None)
+    assert len(rec.requests) == 1

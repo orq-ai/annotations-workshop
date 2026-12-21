@@ -4,8 +4,8 @@ Projeto de referência para mostrar à Sympla, numa chamada, o ciclo completo de
 bot de atendimento:
 
 ```
-pergunta do cliente → bot responde (trace) → juiz dá nota (1–5)
-  → reprovadas (nota < 4) caem na fila → atendente anota / corrige o juiz
+pergunta do cliente → bot responde (Responses API, trace) → juiz dá nota (1–5)
+  → reprovadas (nota < 4) entram na fila → atendente anota
   → "resposta ideal" vira dataset → experimento compara prompt v1 × v2
 ```
 
@@ -32,16 +32,25 @@ dataset `demo-atendimento-golden`. Falta o que só a UI cria, **nesta ordem**:
      `faltou passo`, `tom inadequado`, `fora da base`
    - `demo-resposta-ideal`: texto
    - adicione as três à fila `demo-qualidade-atendimento`
-2. **Automação** `demo-reprovadas-para-revisao`: filtro "avaliação `demo-judge-atendimento` < 4"
-   → adicionar à fila `demo-qualidade-atendimento`, amostragem 100%.
-   **Crie antes de gerar tráfego**: automações não olham traces antigos (sem backfill).
-3. Confira:
+2. Confira:
 
 ```bash
 uv run scripts/00_check.py
 ```
 
-Tudo ✔ (a linha "automação" fica `?` porque só dá para conferir na UI).
+Tudo ✔.
+
+### Como o juiz roda (e por que não há automação)
+
+O bot usa a **Responses API** (`POST /v3/router/responses`). Nela, o `guardrails` por request é
+aceito mas ignorado, e a ação de automação "Apply Evaluator" ainda está *coming soon*. Então o
+nosso código roda o juiz logo depois de cada resposta
+(`POST /v3/traces/{trace}/spans/{span}/evaluate`, com retry enquanto o span é indexado, 5–20 s)
+e, se a nota for < 4, coloca o trace na fila pela API (`POST /v2/annotation-queues/{id}/items`).
+
+Consequência: a nota aparece nos scripts e na página, mas **não fica gravada no trace** no Toqan,
+e por isso não há "corrigir o juiz" (a correção precisa da avaliação no trace). Quando "Apply
+Evaluator" sair, troca-se isso por uma automação "metadata.demo = true → Apply Evaluator".
 
 ## Roteiro da chamada
 
@@ -52,10 +61,10 @@ Tudo ✔ (a linha "automação" fica `?` porque só dá para conferir na UI).
 
 | # | O que rodar | O que mostrar |
 |---|---|---|
-| 1 | Página: 2–3 perguntas (uma fora da base, ex. estacionamento) | trace por pergunta, chip do juiz enchendo sozinho |
-| 2 | `uv run scripts/01_traffic.py` | 10 perguntas viram 10 traces, filtro `metadata.demo_run` |
-| 3 | `uv run scripts/02_judge_results.py` | nota, aprovada?, explicação; quais traces foram para a fila |
-| 4 | UI: abrir a fila, anotar 3–4 itens, corrigir uma nota do juiz, "Add to dataset" | o fluxo humano |
+| 1 | Página: 2–3 perguntas (uma fora da base, ex. estacionamento) | trace por pergunta; nota do juiz e "→ fila de revisão" |
+| 2 | `uv run scripts/01_traffic.py` | 10 perguntas viram 10 traces, cada uma julgada; reprovadas vão para a fila |
+| 3 | `uv run scripts/02_judge_results.py` | nota, aprovada?, explicação; quais traces estão na fila |
+| 4 | UI: abrir a fila, anotar 3–4 itens, "Add to dataset" | o fluxo humano |
 | 5 | `uv run scripts/03_annotate_api.py` | o mesmo pela API ("ferramenta da própria Sympla"), com o corpo de cada request |
 | 6 | `uv run scripts/04_dataset.py` | golden + respostas ideais da revisão viram o dataset |
 | 7 | `uv run scripts/05_experiment.py` | v1 × v2 no dataset, mesmo juiz; taxa de aprovação na UI |
@@ -66,10 +75,11 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 ## O que cada script mostra
 
 - `00_check.py`: fila, juiz, definições de anotação; `--reset` esvazia a fila.
-- `01_traffic.py`: `--limit N`, `--all` (25 perguntas), `--prompt v2`. Grava `runs/<id>.jsonl`.
-- `02_judge_results.py`: lê as avaliações do trace (MCP `list_traces`); nota ≥ 4 = aprovada.
+- `01_traffic.py`: `--limit N`, `--all` (25 perguntas), `--prompt v2`. Para cada pergunta: bot, juiz,
+  fila se nota < 4. Grava `runs/<id>.jsonl` (com nota e explicação).
+- `02_judge_results.py`: mostra as notas do último run e quais traces estão na fila; nota ≥ 4 = aprovada.
 - `03_annotate_api.py`: `POST /v2/traces/{trace}/spans/{span}/annotation` com
-  `metadata.identity_id = atendente-demo`; correção usa `parent_annotation_id` = id da avaliação do juiz.
+  `metadata.identity_id = atendente-demo`.
 - `04_dataset.py`: substitui as linhas de `demo-atendimento-golden` (rodar de novo não duplica).
 - `05_experiment.py`: cria `demo-bot-v1-vs-v2` (duas colunas de prompt, mesmo modelo, mesmos trechos).
   Se a API recusar, imprime os passos para montar na UI.
@@ -77,9 +87,11 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 
 ## Como replicar em `qualidade-ia-resposta`
 
-A fila real de vocês já existe; o que faltava era a **automação** que coloca traces nela.
-Mesma receita do passo 2 acima, trocando o juiz pelo de vocês e a fila por `qualidade-ia-resposta`,
-no projeto onde o tráfego real chega. Lembre: só entra tráfego novo, depois da automação salva.
+A fila real de vocês já existe, com a automação "Atendimento ao cliente"
+(`metadata.usecase is support-chat` → `revisao-qualidade`): só entra trace com esse metadata, e só
+tráfego novo (sem backfill). Para filtrar pela nota de um juiz, o juiz precisa gravar a nota no trace,
+o que hoje só acontece via `guardrails` em Chat Completions (ou quando "Apply Evaluator" sair).
+Com a Responses API, use o mesmo padrão desta demo: `evaluate` + adicionar à fila pela API.
 
 ## Limpeza
 

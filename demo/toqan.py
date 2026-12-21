@@ -85,6 +85,9 @@ class ToqanAPI:
     def queue_items(self, queue_id: str) -> list[dict]:
         return self.get(f"/v2/annotation-queues/{queue_id}/items").get("data", [])
 
+    def add_queue_items(self, queue_id: str, items: list[dict]) -> None:
+        self.post(f"/v2/annotation-queues/{queue_id}/items", {"items": items})
+
     def clear_queue(self, queue_id: str) -> None:
         self.delete(f"/v2/annotation-queues/{queue_id}/clear")
 

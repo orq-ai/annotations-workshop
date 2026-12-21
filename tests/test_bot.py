@@ -12,7 +12,9 @@ KB = [
     Snippet("nota", "Nota fiscal", "A nota fiscal é emitida pelo produtor."),
 ]
 
-OK = {"choices": [{"message": {"role": "assistant", "content": "Olá!"}}]}
+# Shape copied from a live Toqan /v3/router/responses call: reasoning item, then the message.
+OK = {"output": [{"type": "reasoning", "encrypted_content": "x"},
+                 {"type": "message", "content": [{"type": "output_text", "text": "Olá!"}]}]}
 HEADERS = {"x-toqan-trace-id": "t1", "x-toqan-trace-span-id": "s1"}
 
 
@@ -40,15 +42,15 @@ def test_ask_sends_demo_metadata(cfg):
     ask("reembolso?", cfg, "run1", "chat-page", client=rec.client())
     body = rec.json_bodies()[0]
     assert body["metadata"] == {"demo": "true", "demo_run": "run1", "source": "chat-page", "prompt_version": "v1"}
-    assert body["guardrails"] == [{"id": "demo-judge-atendimento", "execute_on": "output"}]
-    assert rec.requests[0].url.path == "/br/v3/router/chat/completions"
+    assert "guardrails" not in body  # ignored by /responses; the judge runs separately (demo.judge.evaluate)
+    assert rec.requests[0].url.path == "/br/v3/router/responses"
+    assert body["input"] == "reembolso?"
 
 
 def test_ask_puts_snippets_in_system_prompt(cfg):
     rec = Recorder(lambda r: httpx.Response(200, json=OK, headers=HEADERS))
     a = ask("reembolso", cfg, "run1", "script", client=rec.client())
-    system = rec.json_bodies()[0]["messages"][0]
-    assert system["role"] == "system" and "7 dias" in system["content"]
+    assert "7 dias" in rec.json_bodies()[0]["instructions"]
     assert a.snippets[0].id == "reembolso"
 
 
@@ -74,3 +76,9 @@ def test_kb_loads():
 def test_ask_block_without_word_guardrail_still_friendly(cfg):
     rec = Recorder(lambda r: httpx.Response(400, json={"error": {"message": "Request blocked by policy"}}, headers=HEADERS))
     assert ask("meu cartão 4111", cfg, "run1", "script", client=rec.client()).blocked is True
+
+
+def test_ask_joins_all_output_text_parts(cfg):
+    out = {"output": [{"type": "message", "content": [{"type": "output_text", "text": "a"}, {"type": "output_text", "text": "b"}]}]}
+    rec = Recorder(lambda r: httpx.Response(200, json=out, headers=HEADERS))
+    assert ask("x", cfg, "run1", "script", client=rec.client()).answer == "ab"

@@ -1,4 +1,4 @@
-"""Passo 2 — o que o juiz (LLM-as-a-judge) achou de cada resposta, e o que caiu na fila.
+"""Passo 2 — o que o juiz (LLM-as-a-judge) achou de cada resposta do último run, e o que está na fila.
 
 uv run scripts/02_judge_results.py                   # último run
 uv run scripts/02_judge_results.py --run runs/X.jsonl
@@ -15,36 +15,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from rich.console import Console
 from rich.table import Table
 
-from demo.checks import judge_key, queue_name
+from demo.checks import queue_name
 from demo.config import Config
-from demo.judge import judge_all, passed
 from demo.runs import latest_run, load_snapshot, read_jsonl, save_snapshot
 from demo.toqan import ToqanAPI, run_cli
 
 
 def collect(run: Path) -> dict:
+    """Scores were saved by 01 (the judge runs right after each answer); here we only read the queue."""
     cfg = Config.load()
     api = ToqanAPI(cfg)
-    judge_id = api.mcp("get_llm_eval", {"key": judge_key(cfg)})["_id"]
-    rows = []
-    run_rows = read_jsonl(run)
-    with Console().status("esperando o juiz (até 2 min no total)…"):
-        found = judge_all(api, [r["trace_id"] for r in run_rows if r.get("trace_id")], judge_id)
-        for r in run_rows:
-            ev = found.get(r.get("trace_id"))
-            rows.append(
-                {
-                    "question": r["question"],
-                    "trace_id": r.get("trace_id"),
-                    "value": ev.value if ev else None,
-                    "passed": passed(ev) if ev else None,
-                    "explanation": ev.explanation if ev else None,
-                }
-            )
+    rows = [
+        {"question": r["question"], "trace_id": r.get("trace_id"), "value": r.get("score"),
+         "passed": r.get("passed"), "explanation": r.get("explanation")}
+        for r in read_jsonl(run)
+    ]
     q = api.find_queue(queue_name(cfg))
-    items = api.queue_items(q["_id"]) if q else []
-    in_queue = {i.get("trace_id") for i in items}
-    return {"run": run.name, "rows": rows, "queue": queue_name(cfg), "queue_count": len(items),
+    in_queue = {i.get("trace_id") for i in (api.queue_items(q["_id"]) if q else [])}
+    return {"run": run.name, "rows": rows, "queue": queue_name(cfg), "queue_count": len(in_queue),
             "in_queue": [r["trace_id"] for r in rows if r["trace_id"] in in_queue]}
 
 

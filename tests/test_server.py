@@ -7,28 +7,34 @@ from app.server import make_app
 from tests.conftest import Recorder, mcp_result
 
 JUDGE_ID = "01MAD0P4720HYTE45J3DBSN0E5"
-JUDGE_EV = {"id": "ev1", "evaluator_id": JUDGE_ID, "value": 2, "passed": True, "explanation": "inventou", "annotator": {"kind": "llm"}}
+EVALUATE = {"type": "number", "value": 2, "evaluator_id": JUDGE_ID, "passed": True, "explanation": "inventou"}
 
 
-def toqan(evals_seq=None, chat=None):
-    evals = iter(evals_seq or [[JUDGE_EV]])
+def toqan(score=2, chat=None, gate=None):
 
     def handle(request: httpx.Request):
         path = request.url.path
-        if path.endswith("/chat/completions"):
+        if path.endswith("/router/responses"):
             return chat or httpx.Response(
                 200,
-                json={"choices": [{"message": {"content": "Resposta."}}]},
+                json={"output": [{"type": "message", "content": [{"type": "output_text", "text": "Resposta."}]}]},
                 headers={"x-toqan-trace-id": "t1", "x-toqan-trace-span-id": "s1"},
             )
         if path.endswith("/mcp"):
             name = json.loads(request.content)["params"]["name"]
             if name == "get_llm_eval":
                 return mcp_result({"_id": JUDGE_ID})
-            if name == "list_traces":
-                return mcp_result({"items": [{"attributes": {"orq": {"evaluations": next(evals)}}}]})
+
         if path.endswith("/annotation"):
             return httpx.Response(200, json={})
+        if path.endswith("/evaluate"):
+            if gate:
+                gate.wait(5)
+            return httpx.Response(200, json={**EVALUATE, "value": score})
+        if path.endswith("/annotation-queues") and request.method == "GET":
+            return httpx.Response(200, json={"data": [{"_id": "q1", "display_name": "demo-qualidade-atendimento"}]})
+        if path.endswith("/annotation-queues/q1/items"):
+            return httpx.Response(200, json=[{"_id": "i1"}])
         raise AssertionError(path)
 
     return Recorder(handle)
@@ -58,12 +64,28 @@ def test_ask_blocked_by_guardrail_is_200_with_blocked_true(cfg):
     assert r.status_code == 200 and r.json()["blocked"] is True
 
 
-def test_judge_pending_then_done(cfg):
-    rec = toqan(evals_seq=[[], [JUDGE_EV]])
+def test_judge_pending_then_done_and_queued(cfg):
+    import threading
+    import time
+
+    gate = threading.Event()
+    rec = toqan(score=2, gate=gate)
     c = client_for(rec, cfg)
-    assert c.get("/api/judge/t1").json()["status"] == "pending"
-    done = c.get("/api/judge/t1").json()
-    assert done == {"status": "done", "score": 2, "passed": False, "explanation": "inventou", "evaluation_id": "ev1"}
+    t = c.post("/api/ask", json={"question": "Quanto tempo para reembolso?"}).json()["trace_id"]
+    assert c.get(f"/api/judge/{t}").json()["status"] == "pending"
+    gate.set()
+    for _ in range(100):
+        done = c.get(f"/api/judge/{t}").json()
+        if done["status"] == "done":
+            break
+        time.sleep(0.01)
+    assert done == {"status": "done", "score": 2, "passed": False, "explanation": "inventou", "queued": True}
+    items = [json.loads(r.content) for r in rec.requests if r.url.path.endswith("/items")]
+    assert items == [{"items": [{"trace_id": "t1", "span_id": "s1"}]}]
+
+
+def test_judge_unknown_trace_is_404(cfg):
+    assert client_for(toqan(), cfg).get("/api/judge/nope").status_code == 404
 
 
 def test_annotate_returns_request_echo(cfg):
@@ -86,13 +108,6 @@ def test_annotate_long_text_is_422(cfg):
     assert not any(q.url.path.endswith("/annotation") for q in rec.requests)
 
 
-def test_correct_builds_parent_annotation(cfg):
-    rec = toqan()
-    r = client_for(rec, cfg).post(
-        "/api/correct", json={"trace_id": "t1", "span_id": "s1", "evaluation_id": "ev1", "value": 5, "explanation": "ok"}
-    )
-    assert r.json()["request"]["body"]["annotations"] == [{"parent_annotation_id": "ev1", "value": 5, "explanation": "ok"}]
-
 
 def test_toqan_error_is_502_with_hint(cfg):
     rec = Recorder(lambda r: httpx.Response(404, json={"error": 'The human review with key "x" was not found'}))
@@ -108,11 +123,6 @@ def test_network_error_is_502_json(cfg):
     assert r.status_code == 502 and "não respondeu" in r.json()["detail"]
 
 
-def test_judge_toqan_error_is_502(cfg):
-    rec = Recorder(lambda r: httpx.Response(500, json={"error": "x"}))
-    r = client_for(rec, cfg).get("/api/judge/t1")
-    assert r.status_code == 502
-
 
 def test_examples_cover_every_kind(cfg):
     ex = client_for(toqan(), cfg).get("/api/examples").json()
@@ -127,3 +137,23 @@ def test_no_workspace_means_no_links(cfg):
     c = client_for(toqan(), cfg)
     assert c.post("/api/ask", json={"question": "oi"}).json()["toqan_url"] is None
     assert c.get("/api/config").json()["links"] is None
+
+
+def test_judge_toqan_error_is_502(cfg):
+    import time
+
+    base = toqan()
+
+    def handle(r):
+        if r.url.path.endswith("/evaluate"):
+            return httpx.Response(500, json={"error": "x"})
+        return base.handler(r)
+
+    c = client_for(Recorder(handle), cfg)
+    t = c.post("/api/ask", json={"question": "oi"}).json()["trace_id"]
+    for _ in range(100):
+        r = c.get(f"/api/judge/{t}")
+        if r.status_code != 200:
+            break
+        time.sleep(0.01)
+    assert r.status_code == 502
