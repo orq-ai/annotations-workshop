@@ -22,7 +22,7 @@ class Config:
     @classmethod
     def load(cls, env: Mapping[str, str] | None = None) -> Config:
         if env is None:
-            env = {**dotenv_values(".env"), **os.environ}
+            env = {**os.environ, **dotenv_values(".env")}  # .env wins: shell may hold another workspace key
         key = (env.get("TOQAN_API_KEY") or "").strip()
         if not key:
             sys.exit("Defina TOQAN_API_KEY no .env (chave do projeto Sympla - Stage).")

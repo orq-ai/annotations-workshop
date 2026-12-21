@@ -25,3 +25,11 @@ def test_load_requires_key():
 def test_trailing_slash_stripped():
     cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_PROJECT_ID": "p", "TOQAN_BASE_URL": "https://x/br/"})
     assert cfg.base_url == "https://x/br"
+
+
+def test_dotenv_wins_over_shell_env(tmp_path, monkeypatch):
+    # a TOQAN_API_KEY from another workspace in the shell must not hijack the demo
+    (tmp_path / ".env").write_text("TOQAN_API_KEY=from-dotenv\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TOQAN_API_KEY", "from-shell")
+    assert Config.load().api_key == "from-dotenv"
