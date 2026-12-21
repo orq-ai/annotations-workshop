@@ -1,0 +1,27 @@
+import pytest
+
+from demo.config import Config
+
+
+def test_load_defaults():
+    cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_PROJECT_ID": "p"})
+    assert cfg.base_url == "https://router.toqan.ai/br"
+    assert cfg.prefix == "demo-"
+    assert cfg.model == "openai/gpt-6-luna"
+    assert cfg.name("qualidade") == "demo-qualidade"
+    assert cfg.mcp_url == "https://router.toqan.ai/br/v2/mcp"
+
+
+def test_custom_prefix():
+    cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_PROJECT_ID": "p", "DEMO_PREFIX": "felipe-"})
+    assert cfg.name("qualidade-atendimento") == "felipe-qualidade-atendimento"
+
+
+def test_load_requires_key():
+    with pytest.raises(SystemExit):
+        Config.load({"TOQAN_PROJECT_ID": "p"})
+
+
+def test_trailing_slash_stripped():
+    cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_PROJECT_ID": "p", "TOQAN_BASE_URL": "https://x/br/"})
+    assert cfg.base_url == "https://x/br"

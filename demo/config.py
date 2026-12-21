@@ -1,0 +1,44 @@
+"""Configuração da demo, lida do .env e do ambiente."""
+
+from __future__ import annotations
+
+import os
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from dotenv import dotenv_values
+
+
+@dataclass(frozen=True)
+class Config:
+    api_key: str
+    base_url: str
+    project_id: str
+    prefix: str
+    model: str
+    ui_base_url: str
+
+    @classmethod
+    def load(cls, env: Mapping[str, str] | None = None) -> Config:
+        if env is None:
+            env = {**dotenv_values(".env"), **os.environ}
+        key = (env.get("TOQAN_API_KEY") or "").strip()
+        if not key:
+            sys.exit("Defina TOQAN_API_KEY no .env (chave do projeto Sympla - Stage).")
+        base = (env.get("TOQAN_BASE_URL") or "https://router.toqan.ai/br").rstrip("/")
+        return cls(
+            api_key=key,
+            base_url=base,
+            project_id=env.get("TOQAN_PROJECT_ID") or "01a21dfa-0ebb-748f-a2b0-79d1e4f1704c",
+            prefix=env.get("DEMO_PREFIX") or "demo-",
+            model=env.get("DEMO_MODEL") or "openai/gpt-6-luna",
+            ui_base_url=(env.get("TOQAN_UI_URL") or base).rstrip("/"),
+        )
+
+    def name(self, suffix: str) -> str:
+        return self.prefix + suffix
+
+    @property
+    def mcp_url(self) -> str:
+        return self.base_url + "/v2/mcp"
