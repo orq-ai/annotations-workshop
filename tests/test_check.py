@@ -105,3 +105,14 @@ def test_reset_clears_queue(cfg):
     reset(ToqanAPI(cfg, rec.client()), cfg)
     deletes = [r for r in rec.requests if r.method == "DELETE"]
     assert [d.url.path for d in deletes] == ["/br/v2/annotation-queues/q9/clear"]
+
+
+def test_check_wrong_project_key_is_item_not_traceback(cfg):
+    def handler(r):
+        if r.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        return httpx.Response(403, json={"message": "Project out of scope"})
+
+    items = check(ToqanAPI(cfg, Recorder(handler).client()), cfg)
+    assert len(items) == 1 and items[0].ok is False
+    assert "Sympla - Stage" in items[0].detail

@@ -14,7 +14,7 @@ from rich.table import Table
 
 from demo.checks import check, reset
 from demo.config import Config
-from demo.toqan import ToqanAPI
+from demo.toqan import ToqanAPI, run_cli
 
 
 def main(argv: list[str]) -> int:
@@ -39,4 +39,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(run_cli(lambda: main(sys.argv[1:])))

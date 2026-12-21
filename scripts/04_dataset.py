@@ -17,7 +17,7 @@ from rich.table import Table
 from demo.config import Config
 from demo.datasets import golden_rows, sync_dataset
 from demo.runs import RUNS, latest_run, load_snapshot, save_snapshot
-from demo.toqan import ToqanAPI
+from demo.toqan import ToqanAPI, run_cli
 
 
 def show(rows: list[dict]) -> None:
@@ -54,4 +54,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import httpx
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from demo.annotations import build_body, correction, post_annotations
@@ -52,6 +52,14 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
     log = run_path(session, "annotations")
     state: dict = {}
     app = FastAPI(title="Atendimento Sympla (demo)")
+
+    @app.exception_handler(ToqanError)
+    def toqan_error(request, e: ToqanError):
+        return JSONResponse({"detail": e.hint or e.body[:300]}, status_code=502)
+
+    @app.exception_handler(httpx.HTTPError)
+    def network_error(request, e: httpx.HTTPError):
+        return JSONResponse({"detail": "Toqan não respondeu, tente de novo"}, status_code=502)
 
     def judge_id() -> str:
         if "judge" not in state:

@@ -17,9 +17,9 @@ from rich.table import Table
 
 from demo.checks import judge_key, queue_name
 from demo.config import Config
-from demo.judge import passed, wait_for_judge
+from demo.judge import judge_all, passed
 from demo.runs import latest_run, load_snapshot, read_jsonl, save_snapshot
-from demo.toqan import ToqanAPI
+from demo.toqan import ToqanAPI, run_cli
 
 
 def collect(run: Path) -> dict:
@@ -27,9 +27,11 @@ def collect(run: Path) -> dict:
     api = ToqanAPI(cfg)
     judge_id = api.mcp("get_llm_eval", {"key": judge_key(cfg)})["_id"]
     rows = []
-    with Console().status("esperando o juiz…"):
-        for r in read_jsonl(run):
-            ev = wait_for_judge(api, r["trace_id"], judge_id) if r.get("trace_id") else None
+    run_rows = read_jsonl(run)
+    with Console().status("esperando o juiz (até 2 min no total)…"):
+        found = judge_all(api, [r["trace_id"] for r in run_rows if r.get("trace_id")], judge_id)
+        for r in run_rows:
+            ev = found.get(r.get("trace_id"))
             rows.append(
                 {
                     "question": r["question"],
@@ -78,4 +80,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

@@ -69,3 +69,8 @@ def test_questions_file_has_all_kinds():
 
 def test_kb_loads():
     assert len(load_kb()) >= 12
+
+
+def test_ask_block_without_word_guardrail_still_friendly(cfg):
+    rec = Recorder(lambda r: httpx.Response(400, json={"error": {"message": "Request blocked by policy"}}, headers=HEADERS))
+    assert ask("meu cartão 4111", cfg, "run1", "script", client=rec.client()).blocked is True

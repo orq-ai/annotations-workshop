@@ -86,9 +86,9 @@ def ask(
         headers={"Authorization": f"Bearer {cfg.api_key}"},
     )
     ids = r.headers.get("x-toqan-trace-id"), r.headers.get("x-toqan-trace-span-id")
-    if r.status_code >= 400 and r.status_code != 401 and "guardrail" in r.text.lower():
+    if r.status_code >= 400 and r.status_code != 401 and any(w in r.text.lower() for w in ("guardrail", "block")):
         return BotAnswer(question, BLOCKED_ANSWER, *ids, snippets, blocked=True)
     if r.status_code >= 400:
-        raise ToqanError(r.status_code, r.text, REGION_HINT if r.status_code == 401 else None)
+        raise ToqanError(r.status_code, r.text, REGION_HINT if r.status_code in (401, 403) else None)
     answer = r.json()["choices"][0]["message"]["content"]
     return BotAnswer(question, answer, *ids, snippets)

@@ -35,7 +35,7 @@ class ToqanAPI:
     def _send(self, method: str, url: str, **kw) -> dict:
         r = self.http.request(method, url, headers={**self.headers, **kw.pop("headers", {})}, **kw)
         if r.status_code >= 400:
-            raise ToqanError(r.status_code, r.text, REGION_HINT if r.status_code == 401 else None)
+            raise ToqanError(r.status_code, r.text, REGION_HINT if r.status_code in (401, 403) else None)
         return r.json() if r.content else {}
 
     def get(self, path: str, params: dict | None = None) -> dict:
@@ -87,3 +87,13 @@ class ToqanAPI:
 
     def clear_queue(self, queue_id: str) -> None:
         self.delete(f"/v2/annotation-queues/{queue_id}/clear")
+
+
+def run_cli(main):
+    """Run a script's main(); predictable Toqan/network errors end with one PT-BR line, not a traceback."""
+    try:
+        return main()
+    except ToqanError as e:
+        raise SystemExit(f"✘ Toqan {e.status}: {e.hint or e.body[:200]}") from None
+    except httpx.HTTPError as e:
+        raise SystemExit(f"✘ Toqan não respondeu ({type(e).__name__}); tente de novo ou use --snapshot") from None

@@ -64,3 +64,14 @@ def wait_for_judge(api, trace_id, judge_id, timeout_s: float = 120, poll_s: floa
             return ev
         sleep(poll_s)
         waited += poll_s
+
+
+def judge_all(api, trace_ids, judge_id, timeout_s: float = 120, poll_s: float = 5, sleep=time.sleep) -> dict:
+    """One wait budget for the whole run: after it is spent, each remaining trace gets a single look."""
+    slept = [0.0]
+
+    def counting(s):
+        slept[0] += s
+        sleep(s)
+
+    return {t: wait_for_judge(api, t, judge_id, max(0.0, timeout_s - slept[0]), poll_s, counting) for t in trace_ids}

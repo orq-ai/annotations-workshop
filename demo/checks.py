@@ -70,7 +70,10 @@ def check(api: ToqanAPI, cfg: Config) -> list[CheckItem]:
     if existing:
         items.append(CheckItem("fila", True, f"{queue_name(cfg)} ({existing['_id']})"))
     else:
-        q = api.ensure_queue(queue_name(cfg), QUEUE_DESCRIPTION)
+        try:
+            q = api.ensure_queue(queue_name(cfg), QUEUE_DESCRIPTION)
+        except ToqanError as e:  # e.g. 403: key from another project
+            return [CheckItem("chave/região", False, e.hint or str(e))]
         items.append(CheckItem("fila", True, f"{queue_name(cfg)} criada ({q['_id']})"))
 
     try:

@@ -20,7 +20,7 @@ from demo.checks import judge_key
 from demo.config import Config
 from demo.judge import find_evaluations, judge_result, passed
 from demo.runs import latest_run, read_jsonl
-from demo.toqan import ToqanAPI, ToqanError
+from demo.toqan import ToqanAPI, ToqanError, run_cli
 
 IDENTITY = "atendente-demo"
 # Exemplo do que um atendente marcaria; numa integração real vem da tela do atendente.
@@ -79,4 +79,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

@@ -76,3 +76,25 @@ def test_mcp_tool_error_raises(cfg):
     with pytest.raises(ToqanError) as e:
         ToqanAPI(cfg, rec.client()).mcp("x", {})
     assert "nope" in e.value.body
+
+
+def test_403_gets_key_hint(cfg):
+    rec = Recorder(lambda r: httpx.Response(403, json={"message": "Project out of scope"}))
+    with pytest.raises(ToqanError) as e:
+        ToqanAPI(cfg, rec.client()).post("/v2/annotation-queues", {})
+    assert "Sympla - Stage" in e.value.hint
+
+
+def test_run_cli_turns_errors_into_message():
+    from demo.toqan import run_cli
+
+    def toqan_fails():
+        raise ToqanError(500, "boom", "dica clara")
+
+    def network_fails():
+        raise httpx.ConnectError("down")
+
+    with pytest.raises(SystemExit, match="dica clara"):
+        run_cli(toqan_fails)
+    with pytest.raises(SystemExit, match="não respondeu"):
+        run_cli(network_fails)

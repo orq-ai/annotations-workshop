@@ -80,3 +80,14 @@ def test_wait_for_judge_times_out(cfg):
     sleeps = []
     assert wait_for_judge(api_for(rec, cfg), "t1", JUDGE, timeout_s=12, poll_s=5, sleep=sleeps.append) is None
     assert len(rec.requests) == 3 and sleeps == [5, 5]
+
+
+def test_judge_all_shares_one_deadline(cfg):
+    from demo.judge import judge_all
+
+    rec = Recorder(lambda r: mcp_result(traces(GUARD)))
+    sleeps = []
+    out = judge_all(api_for(rec, cfg), ["t1", "t2", "t3"], JUDGE, timeout_s=10, poll_s=5, sleep=sleeps.append)
+    assert out == {"t1": None, "t2": None, "t3": None}
+    assert sleeps == [5, 5]  # one 10 s budget for the whole run, not 10 s per row
+    assert len(rec.requests) == 5

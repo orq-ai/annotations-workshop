@@ -95,3 +95,17 @@ def test_toqan_error_is_502_with_hint(cfg):
     rec = Recorder(lambda r: httpx.Response(404, json={"error": 'The human review with key "x" was not found'}))
     r = client_for(rec, cfg).post("/api/annotate", json={"trace_id": "t1", "span_id": "s1", "entries": [{"key": "x", "value": "a"}]})
     assert r.status_code == 502 and "UI" in r.json()["detail"]
+
+
+def test_network_error_is_502_json(cfg):
+    def down(request):
+        raise httpx.ConnectError("down")
+
+    r = client_for(Recorder(down), cfg).post("/api/ask", json={"question": "oi"})
+    assert r.status_code == 502 and "não respondeu" in r.json()["detail"]
+
+
+def test_judge_toqan_error_is_502(cfg):
+    rec = Recorder(lambda r: httpx.Response(500, json={"error": "x"}))
+    r = client_for(rec, cfg).get("/api/judge/t1")
+    assert r.status_code == 502

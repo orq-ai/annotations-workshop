@@ -18,7 +18,7 @@ from demo.checks import judge_key
 from demo.config import Config
 from demo.experiments import VARIANTS, experiment_spec, run_experiment, summarize
 from demo.runs import RUNS, load_snapshot
-from demo.toqan import ToqanAPI, ToqanError
+from demo.toqan import ToqanAPI, ToqanError, run_cli
 
 UI_STEPS = """Não deu para criar pela API ({err}). Pela UI (Sympla - Stage):
   1. Experiments › New experiment › dataset {dataset}
@@ -68,4 +68,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

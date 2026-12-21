@@ -13,11 +13,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import httpx
 from rich.console import Console
 from rich.table import Table
 
 from demo.bot import ask
 from demo.config import Config
+from demo.toqan import ToqanError, run_cli
 from demo.runs import append_jsonl, new_run_id, run_path
 
 
@@ -39,7 +41,11 @@ def main() -> None:
         table.add_column(col)
     with Console().status("perguntando ao bot…"):
         for q in rows:
-            a = ask(q["question"], cfg, run_id, "script", args.prompt)
+            try:
+                a = ask(q["question"], cfg, run_id, "script", args.prompt)
+            except (ToqanError, httpx.HTTPError) as e:  # one bad call must not kill the live run
+                table.add_row(q["id"], q["question"][:50], f"✘ {getattr(e, 'hint', None) or str(e)[:40]}")
+                continue
             append_jsonl(
                 out,
                 {
@@ -56,4 +62,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)
