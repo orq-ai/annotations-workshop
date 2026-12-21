@@ -5,91 +5,129 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atendimento Sympla (demo)</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --line:#e3e6ea; --ink:#1d2430; --mute:#6b7380; --ok:#127a3e; --bad:#b42318; --acc:#3b5bdb; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.45 system-ui, sans-serif; color:var(--ink); background:var(--bg); display:grid; grid-template-columns:1fr 260px; min-height:100vh; }
-  main { padding:24px; max-width:860px; }
-  aside { border-left:1px solid var(--line); background:var(--card); padding:24px 18px; font-size:14px; }
-  aside a { display:block; color:var(--acc); margin:6px 0; }
-  h1 { font-size:20px; margin:0 0 16px; }
-  .msg { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
-  .q { font-weight:600; margin-bottom:6px; }
-  .a { white-space:pre-wrap; }
-  .meta { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; font-size:13px; color:var(--mute); }
-  .chip { padding:2px 10px; border-radius:99px; background:#eef0f3; cursor:help; }
-  .chip.ok { background:#e3f4ea; color:var(--ok); } .chip.bad { background:#fde8e6; color:var(--bad); }
-  .review { border-top:1px dashed var(--line); padding-top:10px; display:grid; gap:8px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 12px; cursor:pointer; }
-  button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
-  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
-  button:disabled { opacity:.5; cursor:default; }
-  textarea { width:100%; font:inherit; min-height:56px; border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
-  .count { font-size:12px; color:var(--mute); text-align:right; }
-  pre { background:#111827; color:#d1d5db; font-size:12px; padding:10px; border-radius:6px; overflow:auto; margin:0; max-height:220px; }
-  form.ask { display:flex; gap:8px; position:sticky; bottom:0; background:var(--bg); padding:12px 0; }
-  form.ask input { flex:1; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; }
-  .err { color:var(--bad); font-size:13px; }
-  .guide { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
-  .guide ol { margin:6px 0 12px; padding-left:20px; } .guide li { margin:3px 0; }
-  .examples { display:flex; flex-direction:column; gap:6px; }
-  .examples button { text-align:left; display:flex; gap:10px; align-items:baseline; }
-  .examples small { color:var(--mute); min-width:96px; }
-  .down { background:#fde8e6; color:var(--bad); border-radius:8px; padding:12px 14px; margin-bottom:14px; }
+  :root {
+    --bg: oklch(97.5% 0.004 260); --card: oklch(99.5% 0.002 260); --line: oklch(91% 0.008 260);
+    --ink: oklch(24% 0.02 260); --mute: oklch(52% 0.015 260); --acc: oklch(50% 0.17 265);
+    --ok: oklch(45% 0.12 150); --ok-bg: oklch(95% 0.04 150); --bad: oklch(48% 0.17 28); --bad-bg: oklch(95% 0.03 28);
+    --sp-xs: 4px; --sp-sm: 8px; --sp-md: 12px; --sp-lg: 16px; --sp-xl: 24px; --sp-2xl: 32px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg);
+         display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-height: 100vh; }
+  main { padding: var(--sp-xl) var(--sp-2xl) 0; max-width: 820px; display: flex; flex-direction: column; min-height: 100vh; }
+  aside { border-left: 1px solid var(--line); padding: var(--sp-xl) var(--sp-lg); font-size: 14px; overflow-wrap: anywhere; }
+  aside a { display: block; color: var(--acc); margin: var(--sp-xs) 0; }
+  aside p { color: var(--mute); margin-top: var(--sp-lg); }
+  h1 { font-size: 22px; margin: 0 0 var(--sp-md); letter-spacing: -0.01em; }
+  button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+           border-radius: 6px; padding: var(--sp-xs) var(--sp-md); cursor: pointer; }
+  button:hover { border-color: var(--mute); }
+  button.primary, button.on { background: var(--acc); color: var(--card); border-color: var(--acc); }
+  .link { border: 0; background: none; padding: 0; color: var(--acc); text-decoration: underline; font-size: 13px; }
+
+  /* guide */
+  details.guide { margin-bottom: var(--sp-lg); color: var(--mute); font-size: 14px; }
+  details.guide summary { cursor: pointer; color: var(--acc); }
+  details.guide ol { margin: var(--sp-sm) 0 0; padding-left: 20px; } details.guide li { margin: 2px 0; }
+  .down { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: var(--sp-md) var(--sp-lg); margin-bottom: var(--sp-lg); }
+
+  /* thread */
+  #thread { flex: 1; display: flex; flex-direction: column; gap: var(--sp-xl); padding-bottom: var(--sp-xl); }
+  .empty { color: var(--mute); margin: var(--sp-2xl) 0; }
+  .msg { display: grid; gap: var(--sp-sm); }
+  .q { justify-self: end; max-width: 80%; background: oklch(93% 0.03 265); border-radius: 12px 12px 2px 12px;
+       padding: var(--sp-sm) var(--sp-md); }
+  .bot { background: var(--card); border: 1px solid var(--line); border-radius: 12px 12px 12px 2px; padding: var(--sp-md) var(--sp-lg); max-width: 92%; }
+  .a { white-space: pre-wrap; max-width: 68ch; }
+  .verdict { display: flex; gap: var(--sp-sm); align-items: baseline; flex-wrap: wrap; margin-top: var(--sp-md); font-size: 14px; }
+  .chip { padding: 1px var(--sp-sm); border-radius: 99px; background: var(--bg); color: var(--mute); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .why { color: var(--mute); flex: 1 1 300px; }
+  .foot { display: flex; gap: var(--sp-md); align-items: center; margin-top: var(--sp-sm); font-size: 13px; color: var(--mute); }
+  .foot a { color: var(--mute); }
+
+  /* review panel */
+  details.review { margin-top: var(--sp-sm); }
+  details.review summary { cursor: pointer; font-size: 14px; color: var(--acc); width: max-content; }
+  .panel { display: grid; gap: var(--sp-md); margin-top: var(--sp-md); padding-top: var(--sp-md); border-top: 1px solid var(--line); font-size: 14px; }
+  .row { display: flex; gap: var(--sp-sm); flex-wrap: wrap; align-items: center; }
+  .label { color: var(--mute); min-width: 84px; }
+  .problems label { white-space: nowrap; }
+  textarea, input, select { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: var(--sp-sm); background: var(--card); color: var(--ink); }
+  textarea { width: 100%; min-height: 64px; }
+  .count { font-size: 12px; color: var(--mute); margin-left: auto; }
+  .fix { display: grid; gap: var(--sp-sm); padding: var(--sp-md); background: var(--bg); border-radius: 8px; }
+  .fix input { flex: 1; min-width: 200px; }
+  .err { color: var(--bad); font-size: 13px; }
+  pre { background: oklch(22% 0.02 260); color: oklch(88% 0.01 260); font-size: 12px; line-height: 1.55; padding: var(--sp-md);
+        border-radius: 6px; overflow: auto; margin: 0; max-height: 240px; }
+
+  /* composer */
+  .composer { position: sticky; bottom: 0; background: var(--bg); padding: var(--sp-md) 0 var(--sp-lg); display: grid; gap: var(--sp-sm); }
+  .composer form { display: flex; gap: var(--sp-sm); }
+  .composer input { flex: 1; padding: var(--sp-sm) var(--sp-md); font-size: 16px; }
+  .composer button.primary { padding: var(--sp-sm) var(--sp-lg); font-size: 15px; }
+  .examples { display: flex; gap: var(--sp-xs) var(--sp-sm); flex-wrap: wrap; align-items: center; font-size: 13px; }
+  .examples span { color: var(--mute); }
+  .examples button { font-size: 13px; padding: 2px var(--sp-sm); border-radius: 99px; max-width: 34ch;
+                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; } aside { border-left: 0; border-top: 1px solid var(--line); } main { padding: var(--sp-lg); } }
 </style>
 </head>
 <body>
 <main>
   <h1>Atendimento Sympla (demo)</h1>
   <div class="down" id="down" hidden>
-    O servidor não está rodando, então nada aqui funciona. No terminal, na pasta do projeto:
-    <code>uv run app/server.py</code> e abra <b>http://localhost:8000</b>.
+    O servidor não está rodando. No terminal, na pasta do projeto: <code>uv run app/server.py</code>,
+    depois abra <b>http://localhost:8000</b>.
   </div>
-  <div class="guide" id="guide">
-    <strong>Como usar</strong>
+  <details class="guide" id="guide" open>
+    <summary>Como usar</summary>
     <ol>
-      <li><b>Pergunte</b> como se fosse um cliente: clique num exemplo abaixo ou escreva no campo lá embaixo.</li>
-      <li><b>Veja a resposta</b> do bot e o <b>trace</b> que ela gerou no Toqan (link "abrir no Toqan").</li>
-      <li><b>Espere o juiz</b> (10–30 s): o selo cinza vira "nota N · aprovada/reprovada". Passe o mouse para ler o porquê.</li>
-      <li><b>Revise como atendente</b>: escolha correta/parcial/errada, marque problemas, escreva a resposta ideal e clique "Enviar anotação".</li>
-      <li><b>Discorda do juiz?</b> Clique "Corrigir juiz". O quadro preto mostra o request exato enviado ao Toqan.</li>
-      <li><b>No Toqan</b> (links à direita): reprovadas caem na fila; as respostas ideais viram o dataset.</li>
+      <li>Faça uma pergunta como cliente (ou clique num exemplo embaixo).</li>
+      <li>O bot responde; em 10–30 s o juiz dá a nota e diz por quê.</li>
+      <li>Abra <b>Revisar</b> para anotar como atendente ou corrigir o juiz.</li>
+      <li>No Toqan (à direita): reprovadas caem na fila; respostas ideais viram dataset.</li>
     </ol>
-    <strong>Perguntas de exemplo</strong>
-    <div class="examples" id="examples"></div>
+  </details>
+  <div id="thread"><p class="empty">Nenhuma pergunta ainda.</p></div>
+  <div class="composer">
+    <form id="ask">
+      <input id="question" placeholder="Pergunta do cliente…" autocomplete="off" required>
+      <button class="primary">Enviar</button>
+    </form>
+    <div class="examples" id="examples"><span>Exemplos:</span></div>
   </div>
-  <div id="thread"></div>
-  <form class="ask" id="ask">
-    <input id="question" placeholder="Pergunta do cliente…" autocomplete="off" required>
-    <button class="primary">Enviar</button>
-  </form>
 </main>
 <aside>
   <strong>No Toqan</strong>
   <div id="links"></div>
-  <p style="color:var(--mute)">Cada pergunta vira um trace com <code>metadata.demo_run</code> = <span id="run"></span>. O juiz avalia; você anota; respostas reprovadas caem na fila.</p>
+  <p>Filtro dos traces desta página: <code>metadata.demo_run</code> = <span id="run"></span></p>
 </aside>
 <template id="tpl">
   <div class="msg">
     <div class="q"></div>
-    <div class="a"></div>
-    <div class="meta">
-      <span class="trace"></span>
-      <a class="open" target="_blank">abrir no Toqan</a>
-      <span class="chip judge">avaliando…</span>
-    </div>
-    <div class="review">
-      <div class="row quality"><span>Qualidade:</span>
-        <button data-v="correta">correta</button><button data-v="parcial">parcial</button><button data-v="errada">errada</button></div>
-      <div class="row problems"><span>Problemas:</span></div>
-      <textarea class="ideal" maxlength="3000" placeholder="Resposta ideal (opcional)"></textarea>
-      <div class="count">0/3000</div>
-      <div class="row">
-        <button class="primary send">Enviar anotação</button>
-        <button class="correct" hidden>Corrigir juiz</button>
-        <span class="err"></span>
-      </div>
-      <pre class="last" hidden></pre>
+    <div class="bot">
+      <div class="a">…</div>
+      <div class="verdict" hidden><span class="chip judge">juiz avaliando…</span><span class="why"></span></div>
+      <div class="foot"><span class="trace"></span><a class="open" target="_blank">abrir no Toqan</a></div>
+      <details class="review" hidden>
+        <summary>Revisar</summary>
+        <div class="panel">
+          <div class="row quality"><span class="label">Qualidade</span>
+            <button data-v="correta">correta</button><button data-v="parcial">parcial</button><button data-v="errada">errada</button></div>
+          <div class="row problems"><span class="label">Problemas</span></div>
+          <textarea class="ideal" maxlength="3000" placeholder="Resposta ideal (opcional)"></textarea>
+          <div class="row"><button class="primary send">Enviar anotação</button><span class="count">0/3000</span></div>
+          <div class="fix" hidden>
+            <div class="row"><span class="label">Discorda do juiz?</span>
+              nova nota <select class="newscore"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            <div class="row"><input class="reason" placeholder="Por quê?" value="Atendente discorda do juiz."><button class="correct">Corrigir juiz</button></div>
+          </div>
+          <span class="err"></span>
+          <pre class="last" hidden></pre>
+        </div>
+      </details>
     </div>
   </div>
 </template>
@@ -106,17 +144,21 @@ async function api(path, body) {
   return data;
 }
 
+// Escape first, then turn **x** into bold: model text never becomes HTML.
+function richText(el, text) {
+  const esc = text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  el.innerHTML = esc.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
 async function boot() {
   try { CFG = await api("/api/config"); } catch { $("#down").hidden = false; return; }
   $("#run").textContent = CFG.run;
-  $("#links").innerHTML = [["Fila " + CFG.queue, "/annotation-queues"], ["Dataset " + CFG.dataset, "/datasets"], ["Experimento " + CFG.experiment, "/experiments"]]
-    .map(([t, p]) => `<a target="_blank" href="${CFG.ui}${p}">${t}</a>`).join("");
+  for (const [t, p] of [["Fila " + CFG.queue, "/annotation-queues"], ["Dataset " + CFG.dataset, "/datasets"], ["Experimento " + CFG.experiment, "/experiments"]]) {
+    const a = Object.assign(document.createElement("a"), { href: CFG.ui + p, target: "_blank", textContent: t });
+    $("#links").append(a);
+  }
   for (const ex of await api("/api/examples")) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.innerHTML = "<small></small><span></span>";
-    $("small", b).textContent = ex.kind;
-    $("span", b).textContent = ex.question;
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: ex.question, title: `${ex.kind}: ${ex.question}` });
     b.onclick = () => { $("#question").value = ex.question; $("#ask").requestSubmit(); };
     $("#examples").append(b);
   }
@@ -127,10 +169,12 @@ $("#ask").addEventListener("submit", async (e) => {
   const q = $("#question").value.trim();
   if (!q) return;
   $("#question").value = "";
+  $("#guide").open = false;
+  $(".empty")?.remove();
   const el = $("#tpl").content.firstElementChild.cloneNode(true);
   $(".q", el).textContent = q;
-  $(".a", el).textContent = "…";
   $("#thread").append(el);
+  el.scrollIntoView({ behavior: "smooth", block: "end" });
   try {
     render(el, await api("/api/ask", { question: q }));
   } catch (err) {
@@ -139,10 +183,12 @@ $("#ask").addEventListener("submit", async (e) => {
 });
 
 function render(el, m) {
-  $(".a", el).textContent = m.answer;
+  richText($(".a", el), m.answer);
   $(".trace", el).textContent = m.trace_id ? "trace " + m.trace_id.slice(0, 12) : "sem trace";
   if (m.toqan_url) $(".open", el).href = m.toqan_url; else $(".open", el).hidden = true;
-  if (m.blocked) { $(".judge", el).textContent = "bloqueado (guardrail)"; $(".review", el).hidden = true; return; }
+  $(".verdict", el).hidden = false;
+  if (m.blocked) { $(".judge", el).textContent = "bloqueado pelo guardrail"; return; }
+  $(".review", el).hidden = false;
 
   let quality = null;
   $(".quality", el).addEventListener("click", (e) => {
@@ -150,25 +196,39 @@ function render(el, m) {
     quality = e.target.dataset.v;
     el.querySelectorAll(".quality button").forEach((b) => b.classList.toggle("on", b === e.target));
   });
-  $(".problems", el).insertAdjacentHTML("beforeend", PROBLEMS.map((p) => `<label><input type="checkbox" value="${p}"> ${p}</label>`).join(""));
+  for (const p of PROBLEMS) {
+    const l = document.createElement("label");
+    l.innerHTML = '<input type="checkbox"> ';
+    l.firstChild.value = p;
+    l.append(p);
+    $(".problems", el).append(l);
+  }
   const ideal = $(".ideal", el);
   ideal.addEventListener("input", () => ($(".count", el).textContent = `${ideal.value.length}/3000`));
 
-  const show = (res) => { const pre = $(".last", el); pre.hidden = false; pre.textContent = `${res.request.method} ${res.request.path} → ${res.status}\n` + JSON.stringify(res.request.body, null, 2); };
-  const fail = (err) => ($(".err", el).textContent = err.message);
-
-  $(".send", el).addEventListener("click", async () => {
-    $(".err", el).textContent = "";
+  $(".send", el).addEventListener("click", () => {
     const entries = [];
     if (quality) entries.push({ key: CFG.prefix + "qualidade", value: quality });
     const probs = [...el.querySelectorAll(".problems input:checked")].map((c) => c.value);
     if (probs.length) entries.push({ key: CFG.prefix + "problemas", value: probs });
     if (ideal.value.trim()) entries.push({ key: CFG.prefix + "resposta-ideal", value: ideal.value.trim() });
-    if (!entries.length) return fail(new Error("Escolha a qualidade, um problema ou escreva a resposta ideal."));
-    try { show(await api("/api/annotate", { trace_id: m.trace_id, span_id: m.span_id, entries })); } catch (err) { fail(err); }
+    if (!entries.length) return showError(el, "Escolha a qualidade, um problema ou escreva a resposta ideal.");
+    send(el, "/api/annotate", { trace_id: m.trace_id, span_id: m.span_id, entries });
   });
 
   pollJudge(el, m);
+}
+
+function showError(el, msg) { $(".err", el).textContent = msg; }
+
+async function send(el, path, body) {
+  showError(el, "");
+  try {
+    const res = await api(path, body);
+    const pre = $(".last", el);
+    pre.hidden = false;
+    pre.textContent = `${res.request.method} ${res.request.path} → ${res.status}\n` + JSON.stringify(res.request.body, null, 2);
+  } catch (err) { showError(el, err.message); }
 }
 
 async function pollJudge(el, m) {
@@ -180,25 +240,19 @@ async function pollJudge(el, m) {
     if (j.status === "done") {
       chip.textContent = `nota ${j.score} · ${j.passed ? "aprovada" : "reprovada"}`;
       chip.classList.add(j.passed ? "ok" : "bad");
-      chip.title = j.explanation || "";
-      const btn = $(".correct", el);
-      btn.hidden = false;
-      btn.onclick = async () => {
-        const value = j.passed ? 2 : 5;
-        const explanation = prompt(`Corrigir nota ${j.score} → ${value}. Por quê?`, "Atendente discorda do juiz.");
-        if (explanation === null) return;
-        $(".err", el).textContent = "";
-        try {
-          const res = await api("/api/correct", { trace_id: m.trace_id, span_id: m.span_id, evaluation_id: j.evaluation_id, value, explanation });
-          const pre = $(".last", el); pre.hidden = false;
-          pre.textContent = `${res.request.method} ${res.request.path} → ${res.status}\n` + JSON.stringify(res.request.body, null, 2);
-        } catch (err) { $(".err", el).textContent = err.message; }
-      };
+      $(".why", el).textContent = j.explanation || "";
+      const fix = $(".fix", el);
+      fix.hidden = false;
+      $(".newscore", el).value = String(j.passed ? 2 : 5);
+      $(".correct", el).onclick = () => send(el, "/api/correct", {
+        trace_id: m.trace_id, span_id: m.span_id, evaluation_id: j.evaluation_id,
+        value: Number($(".newscore", el).value), explanation: $(".reason", el).value.trim() || null,
+      });
       return;
     }
     await new Promise((r) => setTimeout(r, 3000));
   }
-  chip.textContent = "sem resultado do juiz (timeout)";
+  chip.textContent = "sem resultado ainda";
 }
 
 boot();
