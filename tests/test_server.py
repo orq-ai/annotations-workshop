@@ -109,3 +109,12 @@ def test_judge_toqan_error_is_502(cfg):
     rec = Recorder(lambda r: httpx.Response(500, json={"error": "x"}))
     r = client_for(rec, cfg).get("/api/judge/t1")
     assert r.status_code == 502
+
+
+def test_examples_cover_every_kind(cfg):
+    ex = client_for(toqan(), cfg).get("/api/examples").json()
+    kinds = [e["kind"] for e in ex]
+    for k in ("na-base", "ambígua", "fora-da-base", "várias-partes", "dado sensível"):
+        assert k in kinds
+    assert all(kinds.count(k) <= 2 for k in set(kinds))
+    assert all(e["question"] for e in ex)

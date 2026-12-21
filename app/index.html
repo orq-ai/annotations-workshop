@@ -30,11 +30,34 @@
   form.ask { display:flex; gap:8px; position:sticky; bottom:0; background:var(--bg); padding:12px 0; }
   form.ask input { flex:1; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; }
   .err { color:var(--bad); font-size:13px; }
+  .guide { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
+  .guide ol { margin:6px 0 12px; padding-left:20px; } .guide li { margin:3px 0; }
+  .examples { display:flex; flex-direction:column; gap:6px; }
+  .examples button { text-align:left; display:flex; gap:10px; align-items:baseline; }
+  .examples small { color:var(--mute); min-width:96px; }
+  .down { background:#fde8e6; color:var(--bad); border-radius:8px; padding:12px 14px; margin-bottom:14px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Atendimento Sympla (demo)</h1>
+  <div class="down" id="down" hidden>
+    O servidor não está rodando, então nada aqui funciona. No terminal, na pasta do projeto:
+    <code>uv run app/server.py</code> e abra <b>http://localhost:8000</b>.
+  </div>
+  <div class="guide" id="guide">
+    <strong>Como usar</strong>
+    <ol>
+      <li><b>Pergunte</b> como se fosse um cliente: clique num exemplo abaixo ou escreva no campo lá embaixo.</li>
+      <li><b>Veja a resposta</b> do bot e o <b>trace</b> que ela gerou no Toqan (link "abrir no Toqan").</li>
+      <li><b>Espere o juiz</b> (10–30 s): o selo cinza vira "nota N · aprovada/reprovada". Passe o mouse para ler o porquê.</li>
+      <li><b>Revise como atendente</b>: escolha correta/parcial/errada, marque problemas, escreva a resposta ideal e clique "Enviar anotação".</li>
+      <li><b>Discorda do juiz?</b> Clique "Corrigir juiz". O quadro preto mostra o request exato enviado ao Toqan.</li>
+      <li><b>No Toqan</b> (links à direita): reprovadas caem na fila; as respostas ideais viram o dataset.</li>
+    </ol>
+    <strong>Perguntas de exemplo</strong>
+    <div class="examples" id="examples"></div>
+  </div>
   <div id="thread"></div>
   <form class="ask" id="ask">
     <input id="question" placeholder="Pergunta do cliente…" autocomplete="off" required>
@@ -84,10 +107,19 @@ async function api(path, body) {
 }
 
 async function boot() {
-  CFG = await api("/api/config");
+  try { CFG = await api("/api/config"); } catch { $("#down").hidden = false; return; }
   $("#run").textContent = CFG.run;
   $("#links").innerHTML = [["Fila " + CFG.queue, "/annotation-queues"], ["Dataset " + CFG.dataset, "/datasets"], ["Experimento " + CFG.experiment, "/experiments"]]
     .map(([t, p]) => `<a target="_blank" href="${CFG.ui}${p}">${t}</a>`).join("");
+  for (const ex of await api("/api/examples")) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = "<small></small><span></span>";
+    $("small", b).textContent = ex.kind;
+    $("span", b).textContent = ex.question;
+    b.onclick = () => { $("#question").value = ex.question; $("#ask").requestSubmit(); };
+    $("#examples").append(b);
+  }
 }
 
 $("#ask").addEventListener("submit", async (e) => {

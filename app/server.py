@@ -20,7 +20,7 @@ from demo.bot import ask
 from demo.checks import judge_key, queue_name
 from demo.config import Config
 from demo.judge import find_evaluations, judge_result, passed
-from demo.runs import new_run_id, run_path
+from demo.runs import new_run_id, read_jsonl, run_path
 from demo.toqan import ToqanAPI, ToqanError
 
 IDENTITY = "atendente-demo"
@@ -86,6 +86,16 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
     def config():
         return {"ui": cfg.ui_base_url, "queue": queue_name(cfg), "dataset": cfg.name("atendimento-golden"),
                 "experiment": cfg.name("bot-v1-vs-v2"), "prefix": cfg.prefix, "run": session}
+
+    @app.get("/api/examples")
+    def examples():
+        rows = read_jsonl(Path("data/questions.jsonl"))
+        out = []
+        for kind in ("na-base", "fora-da-base", "várias-partes", "ambígua"):
+            out += [{"kind": kind, "question": r["question"]} for r in rows if r["kind"] == kind][:2]
+        # personal data: on Stage no guardrail blocks it (checked live); the bot itself refuses
+        out.append({"kind": "dado sensível", "question": "Meu CPF é 123.456.789-00, pode ver meu pedido?"})
+        return out
 
     @app.post("/api/ask")
     def ask_(q: AskIn):
