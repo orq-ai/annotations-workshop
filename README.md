@@ -58,7 +58,7 @@ sequenceDiagram
     participant Q as Fila de revisão
 
     U->>S: pergunta
-    S->>S: busca 2 trechos na knowledge base do Toqan
+    S->>S: busca 3 trechos na knowledge base do Toqan
     S->>R: POST /v3/router/responses<br/>instructions = prompt + trechos · metadata.demo = true
     R-->>S: resposta + x-toqan-trace-id / span-id
     S-->>U: resposta, trace, link "abrir no Toqan"
@@ -80,8 +80,8 @@ agente do Toqan: veja [Dois jeitos de montar o ciclo](#dois-jeitos-de-montar-o-c
 ### De onde vem o "certo"
 
 São 12 textos curtos, **escritos para a demo** (não são a política oficial da Sympla). Eles ficam na knowledge base
-`demo-central-de-ajuda` do Toqan. Para cada pergunta, o código busca nela os 2 textos mais próximos, põe no prompt do bot, e a
-página os mostra em "Base usada". A busca sempre traz 2, mesmo quando nenhum responde à pergunta; aí o certo é o bot dizer que não sabe.
+`demo-central-de-ajuda` do Toqan. Para cada pergunta, o código busca nela os 3 textos mais próximos, põe no prompt do bot, e a
+página os mostra em "Base usada". A busca sempre traz 3, mesmo quando nenhum responde à pergunta; aí o certo é o bot dizer que não sabe.
 
 O juiz confere a resposta com os mesmos textos; no experimento, também com a resposta esperada do dataset. Ele mede se a
 resposta é fiel aos textos, não se eles estão certos nem se a busca trouxe os melhores. Isso quem vê é a pessoa que revisa.
@@ -163,7 +163,7 @@ Toqan para comparar.
 | | Nosso código | Agente + automação |
 |---|---|---|
 | Quem chama o modelo | `demo/bot.py`, `POST /v3/router/responses` | o mesmo endpoint, com `model: "agent/demo-atendimento-kb"` |
-| Quem busca os textos de ajuda | `demo/bot.py`, na knowledge base (2 textos) | o agente, na mesma knowledge base (5 textos por busca) |
+| Quem busca os textos de ajuda | `demo/bot.py`, na knowledge base (3 textos) | o agente, na mesma knowledge base (5 textos por busca) |
 | Quem roda o juiz | `demo/judge.py`, depois de cada resposta | o agente, em 100% das respostas |
 | Quem põe na fila se nota < 4 | `demo/judge.py`, pela API | a automação `demo-reprovadas-kb-para-revisao` |
 | Nota gravada no trace | não | sim |
@@ -211,17 +211,18 @@ O juiz novo não é só mais generoso: continua reprovando o que a base não cob
 
 ### Experimento: `demo-agente-vs-agente-kb`
 
-Mesmo dataset, juiz novo e as três anotações (rodada 1, 22/12/2026):
+Mesmo dataset, juiz novo e as três anotações. Entre as rodadas (22/12/2026) só mudou a nossa busca, que passou de 2 para 3 textos:
 
 | | `demo-atendimento` | `demo-atendimento-kb` |
 |---|---|---|
-| Nota média | 4,33 | 4,93 |
-| Aprovadas | 12 de 15 | 15 de 15 |
-| Tempo médio | 1,1 s, sem contar a busca | 3,5 s |
-| Custo por resposta | US$ 0,00006 | US$ 0,00023 |
+| Rodada 1 (2 textos) | média 4,33, 12 de 15 aprovadas | média 4,93, 15 de 15 |
+| Rodada 2 (3 textos) | média 4,67, 14 de 15 aprovadas | média 4,73, 14 de 15 |
+| Tempo médio (rodada 2) | 0,8 s, sem contar a busca | 2,6 s |
+| Custo por resposta (rodada 2) | US$ 0,00006 | US$ 0,00021 |
 
-Cuidado ao concluir: é uma rodada só, e o agente com knowledge base recebe mais textos (5 por busca, contra 2). Na linha 11, por exemplo,
-faltou ao outro o texto de reembolso. Parte da vantagem pode sumir se o nosso código também buscar 5.
+A vantagem quase sumiu: parte dela parece vir da busca, não do agente. Com 2 textos, faltava o de reembolso na linha 11. Na rodada 2, os dois
+erram a linha 13: a base não diz se a taxa é devolvida em evento adiado, um respondeu que sim e o outro que não. O agente com knowledge
+base não mudou e foi de 15 para 14 aprovadas: diferenças de uma ou duas linhas são ruído.
 
 ## Roteiro da chamada
 
@@ -243,9 +244,10 @@ faltou ao outro o texto de reembolso. Parte da vantagem pode sumir se o nosso c�
 **Sobre o passo 7.** Em 22/12/2026 a API do Toqan recusava criar qualquer experimento (`Unavailable`), então ele foi montado na UI.
 Não rode o `05` ao vivo sem testar antes.
 
-- Resultado da rodada 1: v1 com média 4,27 e 12 de 15 aprovadas; v2 com 4,53 e 13 de 15. É uma rodada só, e a diferença vem de duas
-  perguntas: não prova que o v2 é melhor.
-- Na aba Review, anote as linhas 13 (evento adiado: v1 levou 2, v2 levou 5) e 10 (criptomoeda: 2 e 3) e compare com a nota do juiz.
+- Resultado da rodada 2 (3 textos por pergunta): empate, v1 e v2 com média 4,73 e 14 de 15 aprovadas. Na rodada 1 (2 textos), o v2 ganhava
+  por 4,53 a 4,27: com os textos certos, a vantagem do v2 sumiu.
+  São poucas perguntas e uma rodada de cada: não prova qual prompt é melhor.
+- Na aba Review, anote as linhas 13 (evento adiado: v1 levou 2, v2 levou 5) e 10 (criptomoeda: v1 levou 5, v2 levou 3) e compare com a nota do juiz.
   Se a pessoa discorda do juiz, conserte o juiz antes de escolher o prompt.
 - Use `demo-qualidade` e `demo-problemas`. Uma resposta ideal escrita no experimento não vai para o dataset: o `04` só lê as
   respostas da página e do `01`.

@@ -107,6 +107,8 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 - A new agent got `google_search` and `web_scraper` by default; remove them with `update_agent`.
 - Knowledge base over REST: `POST /v2/knowledge`, `/{id}/datasources`, `/{id}/datasources/{ds}/chunks` (JSON array),
   `/{id}/search`. Needs an embedding model enabled in the workspace, otherwise 403.
+- Knowledge base search is approximate: `top_k: 2` is not the first 2 of `top_k: 5`. On our 15 questions, `top_k` 2 missed a needed text in
+  2 of them, 3 and 4 in 1; asking for 5 and keeping the best 3 missed none (same result in 3 tries). `search_kb` does that.
 - Evaluator prompts can read tool results: `{{output.tools_called}}` and `{{input.retrievals}}`. The judge copy that uses both
   (`demo-judge-atendimento-kb`, `01MAEQG5BKMG84TDKR7GKDHT17`) scores the KB agent correctly; not known which of the two carries the texts.
 - An agent that queries the knowledge base through its tools returns the texts in the tool result, not in the instructions. The judge reads

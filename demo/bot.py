@@ -41,14 +41,16 @@ def find_kb(api: ToqanAPI, cfg: Config) -> dict | None:
     return next((b for b in bases if b.get("key") == cfg.name(KB_NAME)), None)
 
 
-def search_kb(api: ToqanAPI, cfg: Config, question: str, k: int = 2) -> list[Snippet]:
+def search_kb(api: ToqanAPI, cfg: Config, question: str, k: int = 3) -> list[Snippet]:
     """The k help texts closest to the question, from the Toqan knowledge base."""
     kb = find_kb(api, cfg)
     if kb is None:
         name = cfg.name(KB_NAME)
         raise ToqanError(404, f"knowledge base {name} não existe", f"Falta a knowledge base {name}: rode scripts/00_check.py")
     out = []
-    for m in api.post(f"/v2/knowledge/{kb['_id']}/search", {"query": question, "top_k": k}).get("matches", []):
+    # Toqan's search is approximate: a small top_k can skip a closer text, so ask for more and keep the best k
+    body = {"query": question, "top_k": max(k, 5)}
+    for m in api.post(f"/v2/knowledge/{kb['_id']}/search", body).get("matches", [])[:k]:
         title, _, text = m["text"].partition("\n")  # chunk = title, newline, text (demo.checks.create_kb)
         out.append(Snippet(title, text))
     return out

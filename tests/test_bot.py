@@ -3,7 +3,8 @@ from collections import Counter
 
 import httpx
 
-from demo.bot import ask, load_kb
+from demo.bot import ask, load_kb, search_kb
+from demo.toqan import ToqanAPI
 from tests.conftest import Recorder, kb_result
 
 # Shape copied from a live Toqan /v3/router/responses call: reasoning item, then the message.
@@ -63,3 +64,14 @@ def test_ask_joins_all_output_text_parts(cfg):
     out = {"output": [{"type": "message", "content": [{"type": "output_text", "text": "a"}, {"type": "output_text", "text": "b"}]}]}
     rec = Recorder(lambda r: kb_result(r) or httpx.Response(200, json=out, headers=HEADERS))
     assert ask("x", cfg, "run1", "script", client=rec.client()).answer == "ab"
+
+
+def test_search_asks_for_five_and_keeps_the_best_three(cfg):
+    def reply(r):
+        if r.url.path.endswith("/search"):
+            return httpx.Response(200, json={"matches": [{"text": f"T{i}\ntexto"} for i in range(5)]})
+        return kb_result(r)
+
+    rec = Recorder(reply)
+    assert [s.title for s in search_kb(ToqanAPI(cfg, rec.client()), cfg, "oi")] == ["T0", "T1", "T2"]
+    assert rec.json_bodies()[-1]["top_k"] == 5
