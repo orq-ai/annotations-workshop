@@ -211,7 +211,17 @@ Ele fica como exemplo de que uma pessoa também precisa conferir o juiz. Não o 
 | 4 | UI: abrir a fila, anotar 3–4 itens, "Add to dataset" | o fluxo humano |
 | 5 | `uv run scripts/03_annotate_api.py` | o mesmo pela API ("ferramenta da própria Sympla"), com o corpo de cada request |
 | 6 | `uv run scripts/04_dataset.py` | golden + respostas ideais da revisão viram o dataset |
-| 7 | `uv run scripts/05_experiment.py` | v1 × v2 no dataset, mesmo juiz; taxa de aprovação na UI |
+| 7 | UI: Experiments › `demo-bot-v1-vs-v2`, já pronto | v1 × v2 no dataset, mesmo juiz; na aba Review, uma pessoa confere o juiz |
+
+**Sobre o passo 7.** Em 22/12/2026 a API do Toqan recusava criar qualquer experimento (`Unavailable`), então ele foi montado na UI.
+Não rode o `05` ao vivo sem testar antes.
+
+- Resultado da rodada 1: v1 com média 4,27 e 12 de 15 aprovadas; v2 com 4,53 e 13 de 15. É uma rodada só, e a diferença vem de duas
+  perguntas: não prova que o v2 é melhor.
+- Na aba Review, anote as linhas 13 (evento adiado: v1 levou 2, v2 levou 5) e 10 (criptomoeda: 2 e 3) e compare com a nota do juiz.
+  Se a pessoa discorda do juiz, conserte o juiz antes de escolher o prompt.
+- Use `demo-qualidade` e `demo-problemas`. Uma resposta ideal escrita no experimento não vai para o dataset: o `04` só lê as
+  respostas da página e do `01`.
 
 **Plano B (rede ou Toqan instável):** os passos 3 e 6 aceitam `--snapshot` e mostram o
 resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
@@ -226,7 +236,7 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
   `metadata.identity_id = atendente-demo`.
 - `04_dataset.py`: substitui as linhas de `demo-atendimento-golden` (rodar de novo não duplica).
 - `05_experiment.py`: cria `demo-bot-v1-vs-v2` (duas colunas de prompt, mesmo modelo, mesmos trechos).
-  Se a API recusar, imprime os passos para montar na UI.
+  Se a API recusar, imprime os passos para montar na UI. As anotações só dá para adicionar pela UI.
 - `app/server.py`: a página de atendimento; o painel "O ciclo de qualidade" segue a resposta selecionada,
   "Ver o fluxo ilustrado" mostra para onde vai cada resposta (aprovada, reprovada com ou sem resposta ideal) e
   "Ver request enviado ao Toqan" mostra o corpo da anotação. Perguntas ficam em `runs/<id>.page.jsonl`, e o

@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rich.console import Console
 
-from demo.checks import judge_key
+from demo.checks import ANNOTATION_KEYS, judge_key
 from demo.config import Config
 from demo.experiments import experiment_spec, run_experiment
 from demo.runs import RUNS
@@ -21,7 +21,8 @@ UI_STEPS = """Não deu para criar pela API ({err}). Pela UI (Sympla - Stage):
   1. Experiments › New experiment › dataset {dataset}
   2. Coluna 1: modelo {model}, system = prompts/bot_v1.txt + "Trechos da central de ajuda:\\n{{{{snippets}}}}", user = {{{{question}}}}
   3. Coluna 2: igual, com prompts/bot_v2.txt
-  4. Evaluator: {judge} · Run"""
+  4. Evaluator: {judge}
+  5. Annotations: {annotations} · Run, depois aba Review"""
 
 
 def main() -> None:
@@ -38,7 +39,8 @@ def main() -> None:
         with Console().status("rodando o experimento (até 10 min)…"):
             out = run_experiment(api, spec)
     except ToqanError as e:
-        sys.exit(UI_STEPS.format(err=e.body[:120], dataset=name, model=cfg.model, judge=judge_key(cfg)))
+        sys.exit(UI_STEPS.format(err=e.body[:120], dataset=name, model=cfg.model, judge=judge_key(cfg),
+                                 annotations=", ".join(cfg.name(k) for k in ANNOTATION_KEYS)))
     raw = RUNS / f"experiment-{spec['key']}.json"
     raw.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     # ponytail: run-cell shape not verified yet (service was down when built); UI shows pass rate per column
