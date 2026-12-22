@@ -183,7 +183,8 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 - `04_dataset.py`: substitui as linhas de `demo-atendimento-golden` (rodar de novo não duplica).
 - `05_experiment.py`: cria `demo-bot-v1-vs-v2` (duas colunas de prompt, mesmo modelo, mesmos trechos).
   Se a API recusar, imprime os passos para montar na UI.
-- `app/server.py`: a página de atendimento; o painel "O ciclo de qualidade" segue a resposta selecionada e
+- `app/server.py`: a página de atendimento; o painel "O ciclo de qualidade" segue a resposta selecionada,
+  "Ver o fluxo ilustrado" mostra para onde vai cada resposta (aprovada, reprovada com ou sem resposta ideal) e
   "Ver request enviado ao Toqan" mostra o corpo da anotação. Perguntas ficam em `runs/<id>.page.jsonl`, e o
   `04_dataset.py` leva as respostas ideais anotadas aqui (ou na fila) para o dataset.
 

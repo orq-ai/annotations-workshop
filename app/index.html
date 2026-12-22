@@ -45,6 +45,28 @@
   .step a, .tech { font-size: 14px; }
   .tech { color: var(--mute); margin: 8px 0 0; overflow-wrap: anywhere; }
 
+  /* flow dialog */
+  #openflow { margin-bottom: 20px; }
+  dialog { width: min(1080px, 96vw); max-height: 96vh; border: 1px solid var(--line); border-radius: 12px; padding: 24px; background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: oklch(24% 0.02 260 / .45); }
+  .dlghead { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+  .dlghead h2 { font-size: 20px; margin: 0; }
+  #paths { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .flowbox { overflow-x: auto; }
+  #flow { display: block; width: 100%; min-width: 860px; font: 15px system-ui, sans-serif; }
+  #flow rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  #flow text { fill: var(--mute); text-anchor: middle; }
+  #flow .t { font-weight: 600; }
+  #flow .small { font-size: 13px; }
+  #flow path.e { fill: none; stroke: oklch(80% 0.01 260); stroke-width: 1.5; marker-end: url(#tip); }
+  #flow path.opt { stroke-dasharray: 5 4; }
+  #flow .on rect { fill: oklch(96% 0.03 150); stroke: var(--ok); stroke-width: 2.5; }
+  #flow .on text { fill: var(--ink); }
+  #flow .on path.e { stroke: var(--ok); stroke-width: 3; marker-end: url(#tip-on); }
+  #flow .at rect { fill: var(--acc); stroke: var(--acc); }
+  #flow .at text { fill: var(--card); }
+  #flowtext { min-height: 3em; margin: 16px 0 0; max-width: 80ch; }
+
   /* thread */
   #thread { flex: 1; display: flex; flex-direction: column; gap: 24px; padding-bottom: 24px; }
   .msg { scroll-margin-bottom: 150px; }
@@ -103,11 +125,19 @@
 </main>
 <aside>
   <h2>O ciclo de qualidade</h2>
+  <button type="button" id="openflow">Ver o fluxo ilustrado</button>
   <ol id="loop"></ol>
   <p class="tech" id="nolinks" hidden>Para ver os links do Toqan, ponha <code>TOQAN_WORKSPACE=&lt;slug&gt;</code> no <code>.env</code>
     (o trecho depois de <code>/br/</code> na URL do Toqan).</p>
   <p class="tech">Para achar os traces desta página no Toqan, filtre por <code>metadata.demo_run</code> = <code id="run"></code></p>
 </aside>
+<dialog id="flowdlg" closedby="any" aria-labelledby="flowtitle">
+  <div class="dlghead"><h2 id="flowtitle">Para onde vai cada resposta?</h2><button type="button" id="closeflow">Fechar</button></div>
+  <p class="sub">Escolha um desfecho e veja o caminho que os dados fazem.</p>
+  <div id="paths"></div>
+  <div class="flowbox"><svg id="flow" viewBox="0 0 1040 400" role="img" aria-labelledby="flowtitle" aria-describedby="flowtext"></svg></div>
+  <p id="flowtext" aria-live="polite"></p>
+</dialog>
 <template id="tpl">
   <div class="msg">
     <div class="q"></div>
@@ -193,10 +223,10 @@ function progress(m) {
     const j = m.judge;
     done.push(1);
     st[1] = `Nota ${j.score} de 5, ${j.passed ? "aprovada" : "reprovada"}`;
-    if (j.passed) st[2] = "Não entrou: não precisa de revisão";
+    if (j.passed) st[2] = "Não entrou na fila: não precisa de revisão";
     else {
       if (j.queued) { done.push(2); st[2] = `Entrou na fila: ${j.score} é menor que 4`; }
-      else st[2] = "Não entrou: fila não encontrada, rode scripts/00_check.py";
+      else st[2] = "Não entrou na fila: fila não encontrada, rode scripts/00_check.py";
       now = 3;
       st[3] = "Sua vez: revise a resposta";
     }
@@ -229,7 +259,81 @@ function drawLoop() {
     if (i === now) li.setAttribute("aria-current", "step");
     return li;
   }));
+  drawFlow();
 }
+
+// --- flow dialog: the same loop as a map, with its forks ---
+const NODES = { // x, y, title, subtitle
+  ask: [20, 30, "Pergunta", "do cliente"],
+  bot: [220, 30, "1. Resposta do bot", "vira um trace"],
+  judge: [430, 30, "2. Juiz", "nota de 1 a 5"],
+  ok: [650, 30, "Aprovada", "fica só no trace"],
+  queue: [430, 170, "3. Fila de anotação", "espera uma pessoa"],
+  human: [650, 170, "4. Anotação", "feita por uma pessoa"],
+  stop: [870, 170, "Fim", "fica só no trace"],
+  dataset: [650, 310, "5. Dataset", "novo caso de teste"],
+  exp: [430, 310, "6. Experimento", "prompt atual × novo"],
+  prompt: [220, 310, "Prompt melhor", "a equipe decide"],
+};
+const EDGES = [ // from, to, line, label, label x, label y
+  ["ask", "bot", "M170 60H214"],
+  ["bot", "judge", "M370 60H424"],
+  ["judge", "ok", "M580 60H644", "nota ≥ 4", 613, 50],
+  ["judge", "queue", "M505 90V164", "nota < 4", 540, 132],
+  ["ok", "human", "M725 90V164", "revisão opcional", 785, 132],
+  ["queue", "human", "M580 200H644"],
+  ["human", "stop", "M800 200H864", "sem ideal", 832, 190],
+  ["human", "dataset", "M725 230V304", "com resposta ideal", 794, 272],
+  ["dataset", "exp", "M650 340H586"],
+  ["exp", "prompt", "M430 340H376"],
+  ["prompt", "bot", "M295 310V96", "volta para o bot", 235, 206],
+];
+const PATHS = {
+  ok: { label: "Aprovada", nodes: ["ask", "bot", "judge", "ok"],
+    text: "Nota 4 ou 5: ninguém precisa revisar. A conversa fica registrada no trace e o caminho termina aí." },
+  ideal: { label: "Reprovada, com resposta ideal", nodes: ["ask", "bot", "judge", "queue", "human", "dataset", "exp", "prompt", "bot"],
+    text: "Nota menor que 4: entra na fila, e uma pessoa escreve a resposta ideal. Ela vira caso de teste (script 04) e ajuda a comparar o prompt atual com um novo (script 05). Se o novo for melhor, a equipe troca o prompt do bot." },
+  noideal: { label: "Reprovada, sem resposta ideal", nodes: ["ask", "bot", "judge", "queue", "human", "stop"],
+    text: "Nota menor que 4: entra na fila, e uma pessoa marca a qualidade e os problemas. Sem resposta ideal não há o que testar, então a anotação fica só no trace." },
+};
+let flowPath = "ideal";
+
+// The path one real answer has taken; `at` is where it is now.
+function pathOf(m) {
+  const { now, st } = progress(m), j = m.judge, nodes = ["ask"];
+  if (m.answer && !m.blocked) nodes.push("bot");
+  if (m.trace_id && !m.blocked) nodes.push("judge");
+  if (j?.passed) nodes.push("ok");
+  if (j?.queued) nodes.push("queue");
+  if (j && (m.annotated || !j.passed)) nodes.push("human");
+  if (j && m.annotated) nodes.push(m.hasIdeal ? "dataset" : "stop");
+  return { nodes, at: now >= 0 ? ["bot", "judge", "queue", "human", "dataset", "exp"][now] : null, text: st.filter(Boolean).join(". ") + "." };
+}
+
+function drawFlow() {
+  if (!$("#flowdlg").open) return;
+  if (flowPath === "this" && !current) flowPath = "ideal";
+  const options = Object.entries(PATHS).map(([k, p]) => [k, p.label]);
+  if (current) options.unshift(["this", "Esta resposta"]);
+  if ($("#paths").children.length !== options.length) $("#paths").replaceChildren(...options.map(([k, label]) => {
+    const b = make("button", { type: "button", textContent: label, onclick: () => { flowPath = k; drawFlow(); } });
+    b.dataset.path = k;
+    return b;
+  }));
+  for (const b of $("#paths").children) b.setAttribute("aria-pressed", b.dataset.path === flowPath);
+
+  const { nodes, at, text } = flowPath === "this" ? pathOf(current) : PATHS[flowPath];
+  const walked = (a, b) => nodes.some((n, i) => n === a && nodes[i + 1] === b);
+  const tip = (id, color) => `<marker id="${id}" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="${color}"/></marker>`;
+  // only constants above reach this HTML, never question or answer text
+  $("#flow").innerHTML = `<defs>${tip("tip", "oklch(80% 0.01 260)")}${tip("tip-on", "var(--ok)")}</defs>`
+    + EDGES.map(([a, b, d, label, x, y]) => `<g class="${walked(a, b) ? "on" : ""}"><path class="e ${a === "ok" ? "opt" : ""}" d="${d}"/>${label ? `<text class="small" x="${x}" y="${y}">${label.replace("<", "&lt;")}</text>` : ""}</g>`).join("")
+    + Object.entries(NODES).map(([k, [x, y, title, sub]]) => `<g class="${nodes.includes(k) ? "on" : ""} ${k === at ? "at" : ""}"><rect x="${x}" y="${y}" width="150" height="60" rx="8"/><text class="t" x="${x + 75}" y="${y + 26}">${title}</text><text class="small" x="${x + 75}" y="${y + 46}">${sub}</text></g>`).join("");
+  if ($("#flowtext").textContent !== text) $("#flowtext").textContent = text;
+}
+
+$("#openflow").onclick = () => { flowPath = current ? "this" : "ideal"; $("#flowdlg").showModal(); drawFlow(); };
+$("#closeflow").onclick = () => $("#flowdlg").close();
 
 function select(m) {
   if (current === m) return;
