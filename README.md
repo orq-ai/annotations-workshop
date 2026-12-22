@@ -34,6 +34,8 @@ flowchart LR
     C([Cliente]) -->|pergunta| B[Bot de atendimento]
     B -->|resposta| C
     B -. vira .-> T[(Trace no Toqan)]
+    S([Sistema de chamados]) -. chamado .-> G[Agente de triagem<br/>extra]
+    G -. vira .-> T
     T --> J{Juiz<br/>nota 1–5}
     J -->|nota ≥ 4| OK[Aprovada<br/>fica só no trace]
     J -->|nota < 4| Q[[Fila de revisão]]
@@ -42,6 +44,9 @@ flowchart LR
     D --> E[Experimento<br/>prompt v1 × v2]
     E -->|prompt melhor| B
 ```
+
+O bot não precisa ser um chat: com um [Agent Deployment](docs/agent-deployments.md), outro sistema chama o agente (entrada "extra" no
+desenho). O trace também passa por juiz, fila e anotação, mas para aí: não vai para o dataset, e quem corrige as instruções é uma pessoa.
 
 O ciclo fecha no fim: o que os atendentes corrigem vira o dataset, e o dataset mede se o
 próximo prompt é melhor antes de ir para produção.
@@ -101,15 +106,15 @@ flowchart TB
     subgraph local["Este repositório"]
         direction LR
         P["app/<br/>página de atendimento"] --> DM["demo/<br/>código compartilhado"]
-        SC["scripts/00–05<br/>roteiro da chamada"] --> DM
+        SC["scripts/00–06<br/>roteiro da chamada"] --> DM
         DM --- DATA["data/ e prompts/<br/>central de ajuda · perguntas<br/>golden · prompt v1 e v2"]
         DM --- RUNS["runs/<br/>registro de cada execução<br/>snapshots do plano B"]
     end
     subgraph toqan["Toqan · Sympla - Stage"]
         direction LR
-        REST["Router: modelo + traces<br/>Agente demo-atendimento-kb<br/>Avaliador demo-judge-atendimento<br/>Fila demo-qualidade-atendimento<br/>Knowledge base demo-central-de-ajuda<br/>Definições de anotação demo-*"]
+        REST["Router: modelo + traces<br/>Agentes demo-atendimento-kb e demo-triagem-suporte<br/>Avaliador demo-judge-atendimento<br/>Fila demo-qualidade-atendimento<br/>Knowledge base demo-central-de-ajuda<br/>Definições de anotação demo-*"]
         MCP["Dataset demo-atendimento-golden<br/>Notas gravadas nos traces"]
-        UI["Para abrir na UI:<br/>Experimentos demo-bot-v1-vs-v2 e demo-codigo-vs-agente<br/>Automação demo-reprovadas-kb-para-revisao<br/>Monitor demo-ciclo-de-qualidade"]
+        UI["Para abrir na UI:<br/>Deployments do demo-triagem-suporte<br/>Experimentos demo-bot-v1-vs-v2 e demo-codigo-vs-agente<br/>Automação demo-reprovadas-kb-para-revisao<br/>Monitor demo-ciclo-de-qualidade"]
     end
     local -->|API REST| REST
     local -->|MCP por HTTP| MCP
@@ -121,6 +126,7 @@ flowchart TB
 | Cliente Toqan | `demo/toqan.py` | chamadas REST e MCP, mensagens de erro em português |
 | Bot | `demo/bot.py` | busca trechos na knowledge base e chama a Responses API, ou chama o agente |
 | Juiz | `demo/judge.py` | roda o avaliador no trace e manda reprovadas para a fila; com o agente, só lê a nota e a fila |
+| Triagem | `demo/triage.py` | chama o deployment, valida o JSON, chama o juiz e manda para a fila |
 | Anotações | `demo/annotations.py` | valida e envia anotações humanas (com retry) |
 | Dataset | `demo/datasets.py` | junta golden + respostas ideais e sincroniza o dataset |
 | Experimento | `demo/experiments.py` | monta e roda v1 × v2 (a API recusava em 22/12/2026) |
@@ -143,7 +149,8 @@ API REST pública; o resto usa REST.
 Já existem, criados por API: juiz `demo-judge-atendimento`, fila `demo-qualidade-atendimento`,
 dataset `demo-atendimento-golden`, knowledge base `demo-central-de-ajuda`, agente
 `demo-atendimento-kb`, o juiz dele, `demo-judge-atendimento-kb`, e o monitor `demo-ciclo-de-qualidade`. Criados na UI: a automação
-`demo-reprovadas-kb-para-revisao` e os dois experimentos. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
+`demo-reprovadas-kb-para-revisao` e os dois experimentos. O agente `demo-triagem-suporte` e os deployments dele estão em
+[docs/agent-deployments.md](docs/agent-deployments.md). As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
 
 1. **Definições de anotação** (Sympla - Stage › Annotations):
    - `demo-qualidade`: categórica, uma opção: `correta`, `parcial`, `errada`
@@ -257,6 +264,7 @@ Ao ler (ou ao montar o de vocês):
 | 8 | Página, com "Agente demo-atendimento-kb": repita uma pergunta do passo 1 | mesmo ciclo, mas "Feito por" e "Quem faz" mudam: o Toqan busca, julga e põe na fila |
 | 9 | UI: Experiments › `demo-codigo-vs-agente`, já pronto | nosso código × agente nos mesmos casos; linhas 10 e 13 |
 | 10 | UI: Monitors › `demo-ciclo-de-qualidade` | como acompanhar depois da aula, e por que "pass rate" engana |
+| 11 | `uv run scripts/06_deployment.py --review-all` | Agent Deployment: um sistema manda chamados, o agente devolve JSON, o juiz dá nota e tudo entra na fila. Anote o rascunho que diz "encaminhei seu caso": [roteiro](docs/agent-deployments.md#mostrar-no-toqan-studio) |
 
 **Sobre o passo 7.** Em 22/12/2026 a API do Toqan recusava criar qualquer experimento (`Unavailable`), então ele foi montado na UI.
 Não rode o `05` ao vivo sem testar antes.
@@ -283,6 +291,8 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 - `04_dataset.py`: substitui as linhas de `demo-atendimento-golden` (rodar de novo não duplica).
 - `05_experiment.py`: cria `demo-bot-v1-vs-v2` (duas colunas de prompt, mesmo modelo, mesmos trechos).
   Se a API recusar, imprime os passos para montar na UI. As anotações só dá para adicionar pela UI.
+- `06_deployment.py`: manda os chamados de `data/chamados.jsonl` para o deployment `triagem-webhook`; `--limit N`, `--review-all` (todos na
+  fila). Grava `runs/<id>.triagem.jsonl`. Detalhes em [docs/agent-deployments.md](docs/agent-deployments.md).
 - `app/server.py`: a página de atendimento; o seletor "Nosso código" / "Agente demo-atendimento-kb" muda quem responde, julga e põe na fila
   (com o agente, a página só lê do Toqan a nota e a fila); o painel "O ciclo de qualidade" segue a resposta selecionada,
   "Ver o fluxo ilustrado" mostra para onde vai cada resposta (aprovada, reprovada com ou sem resposta ideal) e
@@ -303,7 +313,7 @@ Os dois padrões estão em [Dois jeitos de montar o ciclo](#dois-jeitos-de-monta
 uv run scripts/00_check.py --reset
 ```
 
-Esvazia a fila da demo. Juiz, fila, dataset, experimento, knowledge base, agente, automação e monitor ficam (todos com prefixo `demo-`).
+Esvazia a fila da demo. Juiz, fila, dataset, experimento, knowledge base, agentes, deployments, automação e monitor ficam (todos com prefixo `demo-`).
 
 ## Testes
 
