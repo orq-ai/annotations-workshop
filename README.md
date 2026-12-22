@@ -222,6 +222,18 @@ A diferença vem de duas linhas em que a base não responde: 10 (criptomoeda) e 
 não está na base; o agente disse que a central não informa. É uma rodada só, com 15 perguntas, e as notas mudam de uma rodada para outra:
 use para escolher o que revisar, não para declarar um vencedor.
 
+### Depois da aula: o monitor `demo-ciclo-de-qualidade`
+
+Fica em Sympla - Stage › Monitors e mostra só o tráfego da demo: respostas, notas do juiz, erros, tempo e custo de cada um dos dois jeitos.
+Ao ler (ou ao montar o de vocês):
+
+- **Não use "pass rate".** O nosso juiz só dá nota, nunca bloqueia, então o Toqan conta 100% de aprovação. Use a nota média.
+- **Os experimentos ficam de fora** do gráfico de notas (`product` diferente de `spreadsheets`), porque puxam a média para cima.
+- **Reprovadas só aparecem para o agente**, e só com nota 2 ou 3: o filtro de nota não separa o juiz dos guardrails, que gravam 0 ou 1. No nosso
+  código a nota não fica no trace.
+- **O tempo do nosso código não inclui a busca** na knowledge base, que é outra chamada; o do agente inclui.
+- **Fila e anotações não têm métrica no Toqan.** A página mostra os números no passo "Fila de anotação".
+
 ## Roteiro da chamada
 
 **Antes (5 min):** `uv run scripts/00_check.py --reset` (esvazia a fila) e
@@ -284,7 +296,7 @@ Os dois padrões estão em [Dois jeitos de montar o ciclo](#dois-jeitos-de-monta
 uv run scripts/00_check.py --reset
 ```
 
-Esvazia a fila da demo. Juiz, fila, dataset, experimento, knowledge base, agente e automação ficam (todos com prefixo `demo-`).
+Esvazia a fila da demo. Juiz, fila, dataset, experimento, knowledge base, agente, automação e monitor ficam (todos com prefixo `demo-`).
 
 ## Testes
 
