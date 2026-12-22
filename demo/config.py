@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from dotenv import dotenv_values
 
@@ -43,6 +45,15 @@ class Config:
 
     def ui_url(self, path: str) -> str | None:
         return f"{self.ui_base_url}/{self.workspace}{path}" if self.workspace else None
+
+    def trace_url(self, trace_id: str, span_id: str | None = None) -> str | None:
+        """Opens the trace (and span) over a list filtered to it, last 30 days; same URL the Toqan UI produces."""
+        only_this = json.dumps([{"field": "trace_id", "op": "eq", "values": [trace_id]}], separators=(",", ":"))
+        opened = f"/(trace:{trace_id}//span:{span_id})" if span_id else ""
+        return self.ui_url(
+            f"/traces{opened}?trace_id={trace_id}&traces_oql={quote('fetch traces | sort end_time desc')}"
+            f"&traces_range=2592000000&traces_filters={quote(only_this, safe=':,')}"
+        )
 
     @property
     def mcp_url(self) -> str:

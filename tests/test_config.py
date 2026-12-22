@@ -39,3 +39,16 @@ def test_ui_url_needs_workspace_slug():
     cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_WORKSPACE": "sympla"})
     assert cfg.ui_url("/annotation-queues") == "https://router.toqan.ai/br/sympla/annotation-queues"
     assert Config.load({"TOQAN_API_KEY": "k"}).ui_url("/datasets") is None
+
+
+def test_trace_url_matches_the_toqan_ui():
+    t, s = "75ead918512fde2f5a1e107cfb75a955", "2b490238fc0e55ad"
+    cfg = Config.load({"TOQAN_API_KEY": "k", "TOQAN_WORKSPACE": "sympla"})
+    assert cfg.trace_url(t, s) == (  # copied from the browser
+        "https://router.toqan.ai/br/sympla/traces/(trace:75ead918512fde2f5a1e107cfb75a955//span:2b490238fc0e55ad)"
+        "?trace_id=75ead918512fde2f5a1e107cfb75a955&traces_oql=fetch%20traces%20%7C%20sort%20end_time%20desc"
+        "&traces_range=2592000000&traces_filters=%5B%7B%22field%22:%22trace_id%22,%22op%22:%22eq%22,"
+        "%22values%22:%5B%2275ead918512fde2f5a1e107cfb75a955%22%5D%7D%5D"
+    )
+    assert "/traces?trace_id=" in cfg.trace_url(t)  # no span: just the filtered list
+    assert Config.load({"TOQAN_API_KEY": "k"}).trace_url(t, s) is None

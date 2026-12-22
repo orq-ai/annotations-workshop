@@ -109,8 +109,7 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
             raise HTTPException(502, e.hint or e.body[:300]) from None
         if a.trace_id:
             append_jsonl(asked, {"trace_id": a.trace_id, "span_id": a.span_id, "question": a.question})
-        # ponytail: traces route under the workspace slug unverified; trace id is shown next to it for search
-        url = cfg.ui_url(f"/traces?trace_id={a.trace_id}") if a.trace_id else None
+        url = cfg.trace_url(a.trace_id, a.span_id) if a.trace_id else None
         if a.trace_id and a.span_id and not a.blocked:
             judging[a.trace_id] = pool.submit(judge_and_route, api, a.trace_id, a.span_id, judge_id(), queue_id())
         return {"question": a.question, "answer": a.answer, "trace_id": a.trace_id, "span_id": a.span_id,
