@@ -124,14 +124,14 @@ API REST pública; o resto usa REST.
 ## Primeira configuração (uma vez, na UI)
 
 Já existem, criados por API: juiz `demo-judge-atendimento`, fila `demo-qualidade-atendimento`,
-dataset `demo-atendimento-golden`. Falta o que só a UI cria, **nesta ordem**:
+dataset `demo-atendimento-golden`. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
 
 1. **Definições de anotação** (Sympla - Stage › Annotations):
    - `demo-qualidade`: categórica, uma opção: `correta`, `parcial`, `errada`
    - `demo-problemas`: categórica, várias opções: `inventou informação`, `não respondeu`,
      `faltou passo`, `tom inadequado`, `fora da base`
    - `demo-resposta-ideal`: texto
-   - adicione as três à fila `demo-qualidade-atendimento`
+   - a fila mostra as três sozinha, junto com as outras definições do projeto
 2. Confira:
 
 ```bash

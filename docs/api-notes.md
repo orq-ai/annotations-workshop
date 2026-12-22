@@ -76,7 +76,7 @@ Attaching `demo-judge-atendimento` this way runs it **only on requests that ask 
 | Judge `demo-judge-atendimento` (model `openai/gpt-5.6-luna`, number 1–5) | `01MAD0P4720HYTE45J3DBSN0E5` |
 | Queue `demo-qualidade-atendimento` (Stage) | `01MAD0RECBVKFY2EXSH30BDA6X` |
 | Automation `demo-reprovadas-para-revisao` | **UI to-do** (filter `demo-judge-atendimento` score < 4 → add to queue, sampling 100) |
-| Annotation definitions | **UI to-do** |
+| Annotation definitions | created in the UI 2026-12-22; queues show every definition of the project |
 
 Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 `{"items":[{"trace_id","span_id"}]}` — fallback if the automation does not fire.

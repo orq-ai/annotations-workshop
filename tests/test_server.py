@@ -53,7 +53,7 @@ def test_ask_returns_trace_and_link():
     assert r.status_code == 200
     body = r.json()
     assert (body["answer"], body["trace_id"], body["span_id"], body["blocked"]) == ("Resposta.", "t1", "s1", False)
-    assert body["toqan_url"].startswith("https://router.toqan.ai/br/sympla/traces/(trace:t1//span:s1)?")
+    assert body["toqan_url"].startswith("https://router.toqan.ai/br/sympla/traces/(trace:t1)?")
     sent = json.loads(rec.requests[0].content)
     assert sent["metadata"]["source"] == "chat-page"
 

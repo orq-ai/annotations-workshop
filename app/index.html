@@ -43,6 +43,7 @@
   .step p { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.4; }
   .step .st { color: var(--ink); font-weight: 600; }
   .step a, .tech { font-size: 14px; }
+  #runlink { display: block; }
   .tech { color: var(--mute); margin: 8px 0 0; overflow-wrap: anywhere; }
 
   /* flow dialog */
@@ -129,7 +130,8 @@
   <ol id="loop"></ol>
   <p class="tech" id="nolinks" hidden>Para ver os links do Toqan, ponha <code>TOQAN_WORKSPACE=&lt;slug&gt;</code> no <code>.env</code>
     (o trecho depois de <code>/br/</code> na URL do Toqan).</p>
-  <p class="tech">Para achar os traces desta página no Toqan, filtre por <code>metadata.demo_run</code> = <code id="run"></code></p>
+  <p class="tech"><a id="runlink" target="_blank" rel="noopener" hidden>Ver todos os traces desta página</a>
+    Filtro: <code>metadata.demo_run</code> = <code id="run"></code></p>
 </aside>
 <dialog id="flowdlg" closedby="any" aria-labelledby="flowtitle">
   <div class="dlghead"><h2 id="flowtitle">Para onde vai cada resposta?</h2><button type="button" id="closeflow">Fechar</button></div>
@@ -200,6 +202,7 @@ async function boot() {
   try { CFG = await api("/api/config"); } catch { $("#down").hidden = false; return; }
   $("#run").textContent = CFG.run;
   $("#nolinks").hidden = !!CFG.links;
+  if (CFG.links) Object.assign($("#runlink"), { href: CFG.links.run, hidden: false });
   drawLoop();
   for (const ex of await api("/api/examples")) {
     const b = make("button", { type: "button" }, make("b", { textContent: ex.label }), make("span", { textContent: ex.question }));
