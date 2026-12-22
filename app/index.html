@@ -84,7 +84,7 @@
   .form { display: grid; gap: 14px; margin-top: 14px; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px 14px; flex-wrap: wrap; }
   legend, .lab { display: block; padding: 0; font-weight: 600; font-size: 15px; margin-bottom: 4px; }
-  textarea, input[type=text] { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: var(--card); color: var(--ink); }
+  textarea, input[type=text], select { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: var(--card); color: var(--ink); }
   .actions { display: flex; align-items: center; justify-content: space-between; }
   .count { font-size: 14px; color: var(--mute); }
   .saved { margin-bottom: 14px; } .saved p { margin: 4px 0 8px; }
@@ -93,11 +93,13 @@
   /* composer */
   .composer { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0 20px; }
   #ask { display: flex; gap: 8px; margin-bottom: 12px; }
+  #ask select { width: auto; padding: 0 10px; }
   #examples { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   #examples button { text-align: left; padding: 8px 12px; }
   #examples span { display: block; color: var(--mute); font-size: 14px; }
 
   @media (max-width: 850px) {
+    #ask { flex-wrap: wrap; } #ask select { flex: 1; min-width: 0; min-height: 44px; }
     body { display: flex; flex-direction: column; }
     main { padding: 20px 16px 0; flex: 1; min-height: 0; }
     /* only the current step, so the chat stays on screen */
@@ -119,6 +121,10 @@
   <div class="composer">
     <form id="ask">
       <input type="text" id="question" aria-label="Pergunta do cliente" placeholder="Pergunta do cliente…" autocomplete="off" required>
+      <select id="mode" aria-label="Quem responde">
+        <option value="code">Nosso código</option>
+        <option value="agent">Agente demo-atendimento-kb</option>
+      </select>
       <button class="primary">Enviar</button>
     </form>
     <details id="more" open><summary>Exemplos</summary><div id="examples"></div></details>
@@ -139,7 +145,7 @@
   <div id="paths"></div>
   <div class="flowbox"><svg id="flow" viewBox="0 0 1040 400" role="img" aria-labelledby="flowtitle" aria-describedby="flowtext"></svg></div>
   <p id="flowtext" aria-live="polite"></p>
-  <p class="tech">Nesta página, o nosso código faz os passos 2 e 3. Com um managed agent, o Toqan faz os dois sozinho.</p>
+  <p class="tech" id="flowwho"></p>
 </dialog>
 <template id="tpl">
   <div class="msg">
@@ -178,9 +184,19 @@ const STEPS = [
   { title: "Dataset", what: "Respostas ideais viram casos de teste.", key: "dataset", link: "abrir datasets" },
   { title: "Experimento", what: "Compara o prompt atual com o novo nesses casos.", key: "experiment", link: "abrir experimentos" },
 ];
+// Who does the first three steps, per mode
+const MODES = {
+  code: { name: "Nosso código", does: "busca os textos, chama o modelo pela Responses API, chama o juiz e põe na fila.",
+    who: ["nosso código busca os textos e chama o modelo", "nosso código chama o juiz", "nosso código põe na fila"],
+    flow: "Com “Nosso código”, o servidor desta página faz os passos 2 e 3. Com o managed agent, o Toqan faz os dois sozinho." },
+  agent: { name: "Managed agent", does: "busca os textos e responde; o juiz ligado a ele e uma automação do Toqan fazem o resto.",
+    who: ["o agente busca os textos e responde", "o juiz ligado ao agente avalia sozinho", "uma automação do Toqan põe na fila"],
+    flow: "Com o managed agent, o Toqan faz os passos 2 e 3 sozinho: o juiz está ligado ao agente e uma automação põe na fila." },
+};
 let CFG = {};
 let current = null; // the answer the loop is showing
 const $ = (s, el = document) => el.querySelector(s);
+const modeNow = () => MODES[current?.mode ?? $("#mode").value]; // the selected answer's mode, not the next question's
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const link = (href, text) => make("a", { href, target: "_blank", rel: "noopener", textContent: text });
 
@@ -230,7 +246,7 @@ function progress(m) {
     if (j.passed) st[2] = "Não entrou na fila: não precisa de revisão";
     else {
       if (j.queued) { done.push(2); st[2] = `Entrou na fila: ${j.score} é menor que 4`; }
-      else st[2] = "Não entrou na fila: fila não encontrada, rode scripts/00_check.py";
+      else st[2] = m.mode === "agent" ? "Ainda não entrou na fila: confira a automação no Toqan" : "Não entrou na fila: fila não encontrada, rode scripts/00_check.py";
       now = 3;
       st[3] = "Sua vez: revise a resposta";
     }
@@ -255,6 +271,7 @@ function drawLoop() {
       more.setAttribute("aria-label", "Saiba mais: " + s.title);
       step.lastChild.append(more);
     }
+    if (modeNow().who[i]) step.append(make("p", { className: "tech", textContent: "Quem faz: " + modeNow().who[i] }));
     if (st[i]) step.append(make("p", { className: "st", textContent: st[i] }));
     if (i === 0 && current?.toqan_url) step.append(link(current.toqan_url, "abrir trace"));
     if (s.key && CFG.links) step.append(link(CFG.links[s.key], s.link), make("p", { className: "tech", textContent: CFG[s.key] }));
@@ -316,6 +333,7 @@ function pathOf(m) {
 
 function drawFlow() {
   if (!$("#flowdlg").open) return;
+  $("#flowwho").textContent = modeNow().flow;
   if (flowPath === "this" && !current) flowPath = "ideal";
   const options = Object.entries(PATHS).map(([k, p]) => [k, p.label]);
   if (current) options.unshift(["this", "Esta resposta"]);
@@ -336,6 +354,7 @@ function drawFlow() {
   if ($("#flowtext").textContent !== text) $("#flowtext").textContent = text;
 }
 
+$("#mode").onchange = drawLoop;
 $("#openflow").onclick = () => { flowPath = current ? "this" : "ideal"; $("#flowdlg").showModal(); drawFlow(); };
 $("#closeflow").onclick = () => $("#flowdlg").close();
 
@@ -350,17 +369,19 @@ function select(m) {
 const row = (term, ...value) => make("div", {}, make("dt", { textContent: term }), make("dd", {}, ...value));
 
 // What the bot received to answer with; the judge checks the answer against the same texts.
-function baseUsed(snippets) {
-  if (!snippets.length) return make("span", { textContent: "Nenhum texto encontrado na knowledge base." });
+function baseUsed({ snippets, mode }) {
+  const agent = mode === "agent";
+  if (!snippets.length) return make("span", { textContent: agent ? "O agente respondeu sem consultar a knowledge base." : "Nenhum texto encontrado na knowledge base." });
   return make("details", {}, make("summary", { textContent: snippets.map((s) => s.title).join(" · ") }),
     ...snippets.map((s) => make("p", {}, make("b", { textContent: s.title + ": " }), s.text)),
-    make("p", { className: "tech", textContent: "Encontrados na knowledge base do Toqan (textos de exemplo desta demo). O juiz confere a resposta com estes mesmos textos." }));
+    make("p", { className: "tech", textContent: (agent ? "O agente buscou" : "Nosso código buscou") + " na knowledge base do Toqan (textos de exemplo desta demo). O juiz confere a resposta com estes mesmos textos." }));
 }
 
 // Redraw one answer from its state; the loop follows if it is the selected one.
 function update(m) {
   const el = m.el, j = m.judge, rows = [];
-  if (m.answer && !m.blocked) rows.push(row("Base usada", (m.base ??= baseUsed(m.snippets))));
+  if (m.answer) rows.push(row("Feito por", make("b", { textContent: MODES[m.mode].name }), (m.mode === "agent" ? ` ${CFG.agent}` : "") + ": " + MODES[m.mode].does));
+  if (m.answer && !m.blocked) rows.push(row("Base usada", (m.base ??= baseUsed(m))));
   if (m.trace_id) rows.push(row("Trace", ...(m.toqan_url ? [link(m.toqan_url, "abrir no Toqan"), " "] : []), make("code", { textContent: m.trace_id })));
   if (m.blocked) rows.push(row("Bloqueio", "Barrada pela política de dados, o bot não respondeu."));
   else if (m.trace_id) {
@@ -370,6 +391,7 @@ function update(m) {
       rows.push(row("Juiz", make("span", { className: j.passed ? "ok" : "bad", textContent: `${j.score} de 5, ${j.passed ? "aprovada" : "reprovada"}.` }), " " + (j.explanation || "")));
       rows.push(row("Fila", j.passed ? "Aprovada, não precisa de revisão."
         : j.queued ? "Na fila de anotação, porque a nota é menor que 4."
+        : m.mode === "agent" ? "Reprovada, mas a automação do Toqan ainda não pôs na fila."
         : "Reprovada, mas a fila não foi encontrada no Toqan."));
     }
     if (m.annotated) rows.push(row("Pessoa", "Revisada" + (m.quality ? ": " + m.quality : "")));
@@ -395,7 +417,7 @@ $("#ask").addEventListener("submit", async (e) => {
   $("#more").open = false;
   $("#empty")?.remove();
   const el = $("#tpl").content.firstElementChild.cloneNode(true);
-  const m = { el };
+  const m = { el, mode: $("#mode").value };
   $(".q", el).textContent = q;
   $("#thread").append(el);
   $("#thread").classList.toggle("several", $("#thread").children.length > 1);
@@ -404,7 +426,7 @@ $("#ask").addEventListener("submit", async (e) => {
   select(m);
   el.scrollIntoView({ behavior: "smooth", block: "end" });
   try {
-    Object.assign(m, await api("/api/ask", { question: q }));
+    Object.assign(m, await api("/api/ask", { question: q, mode: m.mode }));
     m.answer ||= "(resposta vazia)";
     richText($(".a", el), m.answer);
   } catch (err) {

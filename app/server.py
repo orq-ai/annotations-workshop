@@ -8,6 +8,7 @@ from __future__ import annotations
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -17,10 +18,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from demo.annotations import build_body, post_annotations
-from demo.bot import ask
+from demo.bot import AGENT_NAME, ask, ask_agent
 from demo.checks import judge_key, queue_name
 from demo.config import Config
-from demo.judge import judge_and_route, passed
+from demo.judge import judge_and_route, passed, wait_agent_judge
 from demo.runs import append_jsonl, new_run_id, read_jsonl, run_path
 from demo.toqan import ToqanAPI, ToqanError
 
@@ -32,6 +33,7 @@ EXAMPLES = {"q02": "Está na base", "q14": "Fora da base", "q21": "Várias parte
 
 class AskIn(BaseModel):
     question: str
+    mode: Literal["code", "agent"] = "code"  # who does the work: our code or the managed agent
 
 
 class AnnotateIn(BaseModel):
@@ -59,10 +61,10 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
     def network_error(request, e: httpx.HTTPError):
         return JSONResponse({"detail": "Toqan não respondeu, tente de novo"}, status_code=502)
 
-    def judge_id() -> str:
-        if "judge" not in state:
-            state["judge"] = api.mcp("get_llm_eval", {"key": judge_key(cfg)})["_id"]
-        return state["judge"]
+    def judge_id(key: str) -> str:
+        if key not in state:
+            state[key] = api.mcp("get_llm_eval", {"key": key})["_id"]
+        return state[key]
 
     def queue_id() -> str | None:
         if "queue" not in state:
@@ -95,7 +97,8 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
             "experiment": cfg.ui_url("/experiments"),
         } if cfg.workspace else None
         return {"links": links, "queue": queue_name(cfg), "dataset": cfg.name("atendimento-golden"),
-                "experiment": cfg.name("bot-v1-vs-v2"), "prefix": cfg.prefix, "run": session}
+                "experiment": cfg.name("bot-v1-vs-v2"), "prefix": cfg.prefix, "run": session,
+                "agent": cfg.name(AGENT_NAME)}
 
     @app.get("/api/examples")
     def examples():
@@ -105,14 +108,17 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
     @app.post("/api/ask")
     def ask_(q: AskIn):
         try:
-            a = ask(q.question, cfg, session, "chat-page", client=http)
+            a = (ask_agent if q.mode == "agent" else ask)(q.question, cfg, session, "chat-page", client=http)
         except ToqanError as e:
             raise HTTPException(502, e.hint or e.body[:300]) from None
         if a.trace_id:
             append_jsonl(asked, {"trace_id": a.trace_id, "span_id": a.span_id, "question": a.question})
         url = cfg.trace_url(a.trace_id) if a.trace_id else None
         if a.trace_id and a.span_id and not a.blocked:
-            judging[a.trace_id] = pool.submit(judge_and_route, api, a.trace_id, a.span_id, judge_id(), queue_id())
+            if q.mode == "agent":  # judge and queue run inside Toqan; running ours too would judge it twice
+                judging[a.trace_id] = pool.submit(wait_agent_judge, api, a.trace_id, judge_id(judge_key(cfg) + "-kb"), queue_id())
+            else:
+                judging[a.trace_id] = pool.submit(judge_and_route, api, a.trace_id, a.span_id, judge_id(judge_key(cfg)), queue_id())
         return {"question": a.question, "answer": a.answer, "trace_id": a.trace_id, "span_id": a.span_id,
                 "blocked": a.blocked, "toqan_url": url,
                 "snippets": [{"title": s.title, "text": s.text} for s in a.snippets]}

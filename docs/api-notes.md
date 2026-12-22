@@ -76,9 +76,8 @@ Attaching `demo-judge-atendimento` this way runs it **only on requests that ask 
 |---|---|
 | Judge `demo-judge-atendimento` (model `openai/gpt-5.6-luna`, number 1–5) | `01MAD0P4720HYTE45J3DBSN0E5` |
 | Queue `demo-qualidade-atendimento` (Stage) | `01MAD0RECBVKFY2EXSH30BDA6X` |
-| Automation `demo-reprovadas-para-revisao` | created in the UI 2026-12-22 (filter `demo-judge-atendimento` score < 4 → add to queue, sampling 100) |
+| Automation `demo-reprovadas-kb-para-revisao` | created in the UI 2026-12-22 (filter `demo-judge-atendimento-kb` score < 4 → add to queue, sampling 100) |
 | Knowledge base `demo-central-de-ajuda` | `01MAENXX49EW1K2ZKKW3N3NANF` |
-| Agent `demo-atendimento` | `01MAEN7S9918HQCZQARMDD5ZD1` |
 | Agent `demo-atendimento-kb` | `01MAENYFDM7XQFD30R2QGETG6B` |
 | Annotation definitions | created in the UI 2026-12-22; queues show every definition of the project |
 
@@ -105,6 +104,7 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 - Evaluators in the agent's settings run on every answer and **are stored on the trace**, so the "score < 4 → queue" automation
   fires (score and queue item seen within 15 s) and `parent_annotation_id` corrections work.
 - A new agent got `google_search` and `web_scraper` by default; remove them with `update_agent`.
+- An agent's `/responses` output has the texts it found: items of type `orq:query_knowledge_base`, field `result`.
 - Knowledge base over REST: `POST /v2/knowledge`, `/{id}/datasources`, `/{id}/datasources/{ds}/chunks` (JSON array),
   `/{id}/search`. Needs an embedding model enabled in the workspace, otherwise 403.
 - Knowledge base search is approximate: `top_k: 2` is not the first 2 of `top_k: 5`. On our 15 questions, `top_k` 2 missed a needed text in
@@ -116,5 +116,6 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
   instructions scored 5.
 - Experiments: MCP `create_experiment` and `list_experiment_runs` answered `Unavailable` for every request (even an empty experiment);
   the UI works. `create_experiment` has no field for annotation definitions: add them in the UI (they work on a finished run too).
-- Experiments: `demo-bot-v1-vs-v2` `01MAEPVE8HBPXCZA7NZX11TA1F`, `demo-agente-vs-agente-kb` `01MAER8E8QVAF4E1S58WJ8ATHN`.
+- Experiments: `demo-bot-v1-vs-v2` `01MAEPVE8HBPXCZA7NZX11TA1F`, `demo-codigo-vs-agente` `01MAES2YTPC036EDQZHKKARZKJ`
+  (one experiment can mix prompt and agent columns).
 - `GET /v2/annotation-queues/{id}/items` returns 10 items by default; `limit=50` works.
