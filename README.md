@@ -161,7 +161,7 @@ Evaluator" sair, troca-se isso por uma automação "metadata.demo = true → App
 
 | # | O que rodar | O que mostrar |
 |---|---|---|
-| 1 | Página: 2–3 perguntas (uma fora da base, ex. estacionamento) | trace por pergunta; nota do juiz e "→ fila de revisão" |
+| 1 | Página: 2–3 perguntas (uma fora da base, ex. estacionamento) | o ciclo ao lado avança a cada etapa; link do trace; reprovada entra na fila e abre a revisão |
 | 2 | `uv run scripts/01_traffic.py` | 10 perguntas viram 10 traces, cada uma julgada; reprovadas vão para a fila |
 | 3 | `uv run scripts/02_judge_results.py` | nota, aprovada?, explicação; quais traces estão na fila |
 | 4 | UI: abrir a fila, anotar 3–4 itens, "Add to dataset" | o fluxo humano |
@@ -183,7 +183,9 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 - `04_dataset.py`: substitui as linhas de `demo-atendimento-golden` (rodar de novo não duplica).
 - `05_experiment.py`: cria `demo-bot-v1-vs-v2` (duas colunas de prompt, mesmo modelo, mesmos trechos).
   Se a API recusar, imprime os passos para montar na UI.
-- `app/server.py`: a página de atendimento; o `<pre>` mostra o último request enviado ao Toqan.
+- `app/server.py`: a página de atendimento; o painel "O ciclo de qualidade" segue a resposta selecionada e
+  "Ver request enviado ao Toqan" mostra o corpo da anotação. Perguntas ficam em `runs/<id>.page.jsonl`, e o
+  `04_dataset.py` leva as respostas ideais anotadas aqui (ou na fila) para o dataset.
 
 ## Como replicar em `qualidade-ia-resposta`
 

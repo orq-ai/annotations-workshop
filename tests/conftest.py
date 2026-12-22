@@ -3,7 +3,14 @@ import json
 import httpx
 import pytest
 
+from demo import runs
 from demo.config import Config
+
+
+@pytest.fixture(autouse=True)
+def tmp_runs(tmp_path, monkeypatch):
+    """Tests never write to the real runs/ (04_dataset.py reads everything there)."""
+    monkeypatch.setattr(runs, "RUNS", tmp_path / "runs")
 
 
 @pytest.fixture

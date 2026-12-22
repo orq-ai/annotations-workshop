@@ -124,13 +124,24 @@ def test_network_error_is_502_json(cfg):
 
 
 
-def test_examples_cover_every_kind(cfg):
+def test_examples_have_label_and_question(cfg):
     ex = client_for(toqan(), cfg).get("/api/examples").json()
-    kinds = [e["kind"] for e in ex]
-    for k in ("na-base", "ambígua", "fora-da-base", "várias-partes", "dado sensível"):
-        assert k in kinds
-    assert all(kinds.count(k) <= 2 for k in set(kinds))
+    assert [e["label"] for e in ex] == ["Está na base", "Fora da base", "Várias partes", "Ambígua"]
     assert all(e["question"] for e in ex)
+
+
+def test_page_annotation_reaches_dataset(cfg, tmp_path):
+    from demo.datasets import golden_rows
+    from demo.runs import latest_run
+
+    c = client_for(toqan(), cfg)
+    c.post("/api/ask", json={"question": "Que horas abre o portão?"})
+    entries = [{"key": "demo-resposta-ideal", "value": "Varia por evento."}]
+    c.post("/api/annotate", json={"trace_id": "t1", "span_id": "s1", "entries": entries})
+    base = tmp_path / "runs"
+    rows = golden_rows(tmp_path / "no-golden.jsonl", list(base.glob("*.annotations.jsonl")))
+    assert rows == [{"question": "Que horas abre o portão?", "expected_output": "Varia por evento.", "source": "revisão"}]
+    assert latest_run(base) is None  # a page session never becomes the scripts' "último run"
 
 
 def test_no_workspace_means_no_links(cfg):
