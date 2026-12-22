@@ -135,11 +135,13 @@
 </template>
 <script>
 const PROBLEMS = ["inventou informação", "não respondeu", "faltou passo", "tom inadequado", "fora da base"];
+// Toqan docs have no page for datasets or experiments yet, so those steps have no "Saiba mais"
+const DOCS = "https://router.toqan.ai/docs/pt-BR/ai-studio/observability/";
 const STEPS = [
-  { title: "Pergunta e resposta", what: "Cada conversa fica registrada no Toqan como um trace." },
-  { title: "Juiz", what: "Uma IA dá nota de 1 a 5. A partir de 4, aprova." },
-  { title: "Fila de anotação", what: "Respostas que uma pessoa precisa revisar.", key: "queue", link: "abrir filas" },
-  { title: "Anotação", what: "A pessoa diz o que está errado e qual seria a resposta ideal." },
+  { title: "Pergunta e resposta", docs: "traces", what: "Cada conversa fica registrada no Toqan como um trace." },
+  { title: "Juiz", docs: "trace-evaluations", what: "Uma IA dá nota de 1 a 5. A partir de 4, aprova." },
+  { title: "Fila de anotação", docs: "annotation-queues", what: "Respostas que uma pessoa precisa revisar.", key: "queue", link: "abrir filas" },
+  { title: "Anotação", docs: "annotations", what: "A pessoa diz o que está errado e qual seria a resposta ideal." },
   { title: "Dataset", what: "Respostas ideais viram casos de teste.", key: "dataset", link: "abrir datasets" },
   { title: "Experimento", what: "Compara o prompt atual com o novo nesses casos.", key: "experiment", link: "abrir experimentos" },
 ];
@@ -213,7 +215,12 @@ function drawLoop() {
   const { now, done, st } = progress(current);
   const shown = now >= 0 ? now : Math.max(0, ...st.keys());
   $("#loop").replaceChildren(...STEPS.map((s, i) => {
-    const step = make("div", { className: "step" }, make("b", { textContent: s.title }), make("p", { textContent: s.what }));
+    const step = make("div", { className: "step" }, make("b", { textContent: s.title }), make("p", { textContent: s.what + " " }));
+    if (s.docs) {
+      const more = link(DOCS + s.docs, "Saiba mais");
+      more.setAttribute("aria-label", "Saiba mais: " + s.title);
+      step.lastChild.append(more);
+    }
     if (st[i]) step.append(make("p", { className: "st", textContent: st[i] }));
     if (i === 0 && current?.toqan_url) step.append(link(current.toqan_url, "abrir trace"));
     if (s.key && CFG.links) step.append(link(CFG.links[s.key], s.link), make("p", { className: "tech", textContent: CFG[s.key] }));
