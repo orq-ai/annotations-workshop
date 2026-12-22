@@ -137,8 +137,9 @@ API REST pública; o resto usa REST.
 ## Primeira configuração (uma vez, na UI)
 
 Já existem, criados por API: juiz `demo-judge-atendimento`, fila `demo-qualidade-atendimento`,
-dataset `demo-atendimento-golden`, knowledge base `demo-central-de-ajuda` e os agentes `demo-atendimento` e `demo-atendimento-kb`.
-A automação `demo-reprovadas-para-revisao` foi criada na UI. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
+dataset `demo-atendimento-golden`, knowledge base `demo-central-de-ajuda`, agentes `demo-atendimento` e
+`demo-atendimento-kb` e o juiz dele, `demo-judge-atendimento-kb`. Criados na UI: as automações `demo-reprovadas-para-revisao` e
+`demo-reprovadas-kb-para-revisao` e os dois experimentos. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
 
 1. **Definições de anotação** (Sympla - Stage › Annotations):
    - `demo-qualidade`: categórica, uma opção: `correta`, `parcial`, `errada`
@@ -161,11 +162,13 @@ Toqan para comparar.
 
 | | Nosso código | Agente + automação |
 |---|---|---|
-| Quem chama o modelo | `demo/bot.py`, `POST /v3/router/responses` | o mesmo endpoint, com `model: "agent/demo-atendimento"` |
+| Quem chama o modelo | `demo/bot.py`, `POST /v3/router/responses` | o mesmo endpoint, com `model: "agent/demo-atendimento-kb"` |
+| Quem busca os textos de ajuda | `demo/bot.py`, na knowledge base (2 textos) | o agente, na mesma knowledge base (5 textos por busca) |
 | Quem roda o juiz | `demo/judge.py`, depois de cada resposta | o agente, em 100% das respostas |
-| Quem põe na fila se nota < 4 | `demo/judge.py`, pela API | a automação `demo-reprovadas-para-revisao` |
+| Quem põe na fila se nota < 4 | `demo/judge.py`, pela API | a automação `demo-reprovadas-kb-para-revisao` |
 | Nota gravada no trace | não | sim |
 | Corrigir a nota do juiz | não dá: a correção precisa da nota no trace | dá |
+| Tempo de resposta | cerca de 2 s | 3 a 5 s |
 | Bom para | ver e controlar cada passo | ter menos código para manter |
 
 **Nosso código.** Numa chamada direta ao modelo, a Responses API aceita `guardrails` no request mas ignora, e a ação de automação
@@ -173,13 +176,12 @@ Toqan para comparar.
 span é indexado, 5–20 s) e, se a nota for < 4, `POST /v2/annotation-queues/{id}/items`. Como essa nota não fica no trace, ela não
 aciona a automação, e a resposta não entra na fila duas vezes.
 
-**Agente + automação.** O agente `demo-atendimento` tem o prompt v1 e recebe os textos de ajuda na variável `snippets`:
+**Agente + automação.** Quem chama só manda a pergunta:
 
 ```json
 {
-  "model": "agent/demo-atendimento",
+  "model": "agent/demo-atendimento-kb",
   "input": "Como peço reembolso do meu ingresso?",
-  "variables": {"snippets": "[Reembolso]\nVocê pode pedir reembolso em até 7 dias..."},
   "metadata": {"demo": "true"}
 }
 ```
@@ -189,12 +191,37 @@ Para corrigir a nota do juiz, mande para o endpoint de anotação (o mesmo do sc
 
 Um agente novo pode vir com busca na web ligada. Desligue, senão ele responde com textos de fora da base.
 
-### Quando o juiz erra: `demo-atendimento-kb`
+Há também o agente `demo-atendimento`, sem knowledge base: quem chama busca os textos e manda em `variables.snippets`. Ele usa o juiz
+`demo-judge-atendimento` e a automação `demo-reprovadas-para-revisao`, e serve de comparação no experimento abaixo.
 
-Este outro agente consulta a knowledge base sozinho, por ferramenta. No teste, respondeu certo sobre reembolso e levou nota 3 e 2.
-O juiz lê os textos de ajuda nas instruções, não no resultado da ferramenta; sem vê-los, concluiu que o bot inventou.
+### Quando o juiz erra: antes e depois
 
-Ele fica como exemplo de que uma pessoa também precisa conferir o juiz. Não o use como modelo sem antes adaptar o prompt do juiz.
+O primeiro juiz do `demo-atendimento-kb` reprovava respostas certas. Ele lia os textos de ajuda só nas instruções, e o agente os recebe
+no resultado da ferramenta; sem vê-los, o juiz concluía que o bot inventou. O `demo-judge-atendimento-kb` (`prompts/judge_kb.txt`) lê
+também `{{input.retrievals}}` e `{{output.tools_called}}`. Nas mesmas 8 respostas:
+
+| Pergunta (2 vezes cada) | Juiz antigo | Juiz novo |
+|---|---|---|
+| Reembolso | 2, 3 | 5, 5 |
+| Horário dos portões | 2, 4 | 5, 5 |
+| Cachorro no show | 2, 2 | 5, 5 |
+| Desconto para grupos (não está na base) | 3, 2 | 3, 2 |
+
+O juiz novo não é só mais generoso: continua reprovando o que a base não cobre. A lição: uma pessoa também precisa conferir o juiz.
+
+### Experimento: `demo-agente-vs-agente-kb`
+
+Mesmo dataset, juiz novo e as três anotações (rodada 1, 22/12/2026):
+
+| | `demo-atendimento` | `demo-atendimento-kb` |
+|---|---|---|
+| Nota média | 4,33 | 4,93 |
+| Aprovadas | 12 de 15 | 15 de 15 |
+| Tempo médio | 1,1 s, sem contar a busca | 3,5 s |
+| Custo por resposta | US$ 0,00006 | US$ 0,00023 |
+
+Cuidado ao concluir: é uma rodada só, e o agente com knowledge base recebe mais textos (5 por busca, contra 2). Na linha 11, por exemplo,
+faltou ao outro o texto de reembolso. Parte da vantagem pode sumir se o nosso código também buscar 5.
 
 ## Roteiro da chamada
 

@@ -107,10 +107,12 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 - A new agent got `google_search` and `web_scraper` by default; remove them with `update_agent`.
 - Knowledge base over REST: `POST /v2/knowledge`, `/{id}/datasources`, `/{id}/datasources/{ds}/chunks` (JSON array),
   `/{id}/search`. Needs an embedding model enabled in the workspace, otherwise 403.
+- Evaluator prompts can read tool results: `{{output.tools_called}}` and `{{input.retrievals}}`. The judge copy that uses both
+  (`demo-judge-atendimento-kb`, `01MAEQG5BKMG84TDKR7GKDHT17`) scores the KB agent correctly; not known which of the two carries the texts.
 - An agent that queries the knowledge base through its tools returns the texts in the tool result, not in the instructions. The judge reads
   only `{{input.system_instructions}}`, so it scored correct answers 2–3 as invented. Searching first and passing the texts in the
   instructions scored 5.
 - Experiments: MCP `create_experiment` and `list_experiment_runs` answered `Unavailable` for every request (even an empty experiment);
   the UI works. `create_experiment` has no field for annotation definitions: add them in the UI (they work on a finished run too).
-- Experiment `demo-bot-v1-vs-v2`: `01MAEPVE8HBPXCZA7NZX11TA1F`.
+- Experiments: `demo-bot-v1-vs-v2` `01MAEPVE8HBPXCZA7NZX11TA1F`, `demo-agente-vs-agente-kb` `01MAER8E8QVAF4E1S58WJ8ATHN`.
 - `GET /v2/annotation-queues/{id}/items` returns 10 items by default; `limit=50` works.
