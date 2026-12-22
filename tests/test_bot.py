@@ -3,7 +3,7 @@ from collections import Counter
 
 import httpx
 
-from demo.bot import ask, load_kb, search_kb
+from demo.bot import ask, ask_agent, load_kb, search_kb
 from demo.toqan import ToqanAPI
 from tests.conftest import Recorder, kb_result
 
@@ -75,3 +75,11 @@ def test_search_asks_for_five_and_keeps_the_best_three(cfg):
     rec = Recorder(reply)
     assert [s.title for s in search_kb(ToqanAPI(cfg, rec.client()), cfg, "oi")] == ["T0", "T1", "T2"]
     assert rec.json_bodies()[-1]["top_k"] == 5
+
+
+def test_agent_brings_its_own_texts(cfg):
+    found = {"type": "orq:query_knowledge_base", "result": [{"text": "Reembolso\nAté 7 dias."}, {"text": "Reembolso\nAté 7 dias."}]}
+    rec = Recorder(lambda r: httpx.Response(200, json={"output": [found, *OK["output"]]}, headers=HEADERS))
+    a = ask_agent("reembolso?", cfg, "run1", "chat-page", client=rec.client())
+    assert (a.answer, a.trace_id, [(s.title, s.text) for s in a.snippets]) == ("Olá!", "t1", [("Reembolso", "Até 7 dias.")])
+    assert [b["model"] for b in rec.json_bodies()] == ["agent/demo-atendimento-kb"]  # one call: no search from our side

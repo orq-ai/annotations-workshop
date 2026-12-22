@@ -177,3 +177,12 @@ def test_judge_toqan_error_is_502(cfg):
             break
         time.sleep(0.01)
     assert r.status_code == 502
+
+
+def test_agent_mode_leaves_judge_and_queue_to_toqan(cfg):
+    rec = toqan()
+    r = client_for(rec, cfg).post("/api/ask", json={"question": "Reembolso?", "mode": "agent"})
+    assert r.status_code == 200 and r.json()["trace_id"] == "t1"
+    sent = next(json.loads(q.content) for q in rec.requests if q.url.path.endswith("/router/responses"))
+    assert sent["model"] == "agent/demo-atendimento-kb"
+    assert not any(q.url.path.endswith(("/evaluate", "/items", "/search")) for q in rec.requests)

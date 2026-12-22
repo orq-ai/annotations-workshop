@@ -12,6 +12,7 @@ from demo.config import Config
 from demo.toqan import REGION_HINT, ToqanAPI, ToqanError
 
 KB_NAME = "central-de-ajuda"
+AGENT_NAME = "atendimento-kb"
 BLOCKED_ANSWER = "Pedido bloqueado pela política de dados (guardrail). Não envie CPF, cartão ou dados pessoais no chat."
 
 
@@ -56,6 +57,13 @@ def search_kb(api: ToqanAPI, cfg: Config, question: str, k: int = 3) -> list[Sni
     return out
 
 
+def agent_snippets(resp: dict) -> list[Snippet]:
+    """The help texts a managed agent found: results of its knowledge base queries, without repeats."""
+    chunks = [c["text"] for o in resp.get("output") or [] if o.get("type") == "orq:query_knowledge_base"
+              for c in o.get("result") or []]
+    return [Snippet(title, text) for title, _, text in (c.partition("\n") for c in dict.fromkeys(chunks))]
+
+
 def format_snippets(snippets: list[Snippet]) -> str:
     return "\n\n".join(f"[{s.title}]\n{s.text}" for s in snippets) or "(nenhum trecho encontrado)"
 
@@ -93,6 +101,22 @@ def ask(
         "metadata": {"demo": "true", "demo_run": run_id, "source": source, "prompt_version": prompt_version},
         # no per-request guardrails: /responses accepts but ignores them; demo.judge.evaluate runs the judge
     }
+    return _respond(http, cfg, body, snippets)
+
+
+def ask_agent(question: str, cfg: Config, run_id: str, source: str, client: httpx.Client | None = None) -> BotAnswer:
+    """Same endpoint, but the managed agent in Toqan has the prompt, searches the knowledge base and runs its own judge."""
+    body = {
+        "model": "agent/" + cfg.name(AGENT_NAME),
+        "input": question,
+        "metadata": {"demo": "true", "demo_run": run_id, "source": source},
+    }
+    return _respond(client or httpx.Client(timeout=60), cfg, body)
+
+
+def _respond(http: httpx.Client, cfg: Config, body: dict, snippets: list[Snippet] | None = None) -> BotAnswer:
+    """Call the Responses API; without `snippets`, take the texts from the agent's own searches."""
+    question = body["input"]
     r = http.post(
         cfg.base_url + "/v3/router/responses",
         json=body,
@@ -100,8 +124,8 @@ def ask(
     )
     ids = r.headers.get("x-toqan-trace-id"), r.headers.get("x-toqan-trace-span-id")
     if r.status_code >= 400 and r.status_code != 401 and any(w in r.text.lower() for w in ("guardrail", "block")):
-        return BotAnswer(question, BLOCKED_ANSWER, *ids, snippets, blocked=True)
+        return BotAnswer(question, BLOCKED_ANSWER, *ids, snippets or [], blocked=True)
     if r.status_code >= 400:
         raise ToqanError(r.status_code, r.text, REGION_HINT if r.status_code in (401, 403) else None)
-    answer = output_text(r.json())
-    return BotAnswer(question, answer, *ids, snippets)
+    resp = r.json()
+    return BotAnswer(question, output_text(resp), *ids, agent_snippets(resp) if snippets is None else snippets)

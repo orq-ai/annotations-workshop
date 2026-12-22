@@ -1,6 +1,8 @@
 import httpx
-from demo.judge import Evaluation, evaluate, find_evaluations, judge_and_route, passed
-from demo.toqan import ToqanAPI
+import pytest
+
+from demo.judge import Evaluation, evaluate, find_evaluations, judge_and_route, passed, wait_agent_judge
+from demo.toqan import ToqanAPI, ToqanError
 from tests.conftest import Recorder, mcp_result
 
 JUDGE = "01MAD0P4720HYTE45J3DBSN0E5"
@@ -137,3 +139,24 @@ def test_evaluate_other_400_is_not_retried(cfg):
     with pytest.raises(ToqanError):
         evaluate(api_for(rec, cfg), "t1", "s1", JUDGE, sleep=lambda s: None)
     assert len(rec.requests) == 1
+
+
+def test_wait_agent_judge_reads_score_and_queue(cfg):
+    reads = {"traces": 0, "queue": 0}
+
+    def reply(r):
+        assert not r.url.path.endswith("/evaluate") and "items" not in r.content.decode()  # never judges or queues
+        if r.url.path.endswith("/mcp"):
+            reads["traces"] += 1
+            return mcp_result(traces(GUARD, *([{**JUDGE_EV, "value": 2}] if reads["traces"] > 1 else [])))
+        reads["queue"] += 1
+        return httpx.Response(200, json={"data": [{"trace_id": "t1"}] if reads["queue"] > 1 else []})
+
+    ev, queued = wait_agent_judge(api_for(Recorder(reply), cfg), "t1", JUDGE, "q1", sleep=lambda s: None)
+    assert (ev.value, queued, reads) == (2, True, {"traces": 2, "queue": 2})
+
+
+def test_wait_agent_judge_gives_up_without_score(cfg):
+    api = api_for(Recorder(lambda r: mcp_result(traces(GUARD))), cfg)
+    with pytest.raises(ToqanError, match="não apareceu"):
+        wait_agent_judge(api, "t1", JUDGE, "q1", retries=2, sleep=lambda s: None)

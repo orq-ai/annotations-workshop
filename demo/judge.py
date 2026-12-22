@@ -20,6 +20,7 @@ class Evaluation:
     value: object
     passed: bool | None
     explanation: str | None
+    evaluator_id: str | None = None
     free_text: bool = False  # human annotation of a text definition (Toqan returns human_review_id, never the key)
 
 
@@ -36,6 +37,7 @@ def find_evaluations(api: ToqanAPI, trace_id: str) -> list[Evaluation]:
             e.get("value"),
             e.get("passed"),
             e.get("explanation"),
+            e.get("evaluator_id"),
             e.get("evaluation_type") == "human_review" and e.get("output_schema") == "string" and "parent_annotation_id" not in e,
         )
         for e in raw
@@ -74,3 +76,23 @@ def judge_and_route(api: ToqanAPI, trace_id: str, span_id: str, judge_id: str, q
     if queued:
         api.add_queue_items(queue_id, [{"trace_id": trace_id, "span_id": span_id}])
     return ev, queued
+
+
+def wait_agent_judge(api: ToqanAPI, trace_id: str, judge_id: str, queue_id: str | None,
+                     retries: int = 20, backoff_s: float = 3.0, sleep=time.sleep):
+    """A managed agent runs its judge by itself and an automation fills the queue: only read both results here.
+    The score reaches the trace about 15 s after the answer. Returns (evaluation, queued)."""
+    for attempt in range(retries + 1):
+        if ev := next((e for e in find_evaluations(api, trace_id) if e.evaluator_id == judge_id), None):
+            break
+        if attempt == retries:
+            raise ToqanError(404, f"no evaluation {judge_id} on {trace_id}", "a nota do juiz do agente não apareceu no trace")
+        sleep(backoff_s)
+    if passed(ev) or not queue_id:
+        return ev, False
+    for attempt in range(retries + 1):
+        if any(i.get("trace_id") == trace_id for i in api.queue_items(queue_id)):
+            return ev, True
+        if attempt < retries:
+            sleep(backoff_s)
+    return ev, False

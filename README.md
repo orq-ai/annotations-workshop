@@ -46,7 +46,7 @@ próximo prompt é melhor antes de ir para produção.
 
 ### O caminho de uma pergunta
 
-O que acontece quando alguém pergunta na página (o script `01_traffic.py` faz o mesmo):
+O que acontece quando alguém pergunta na página com "Nosso código" (o script `01_traffic.py` faz o mesmo):
 
 ```mermaid
 sequenceDiagram
@@ -137,8 +137,8 @@ API REST pública; o resto usa REST.
 ## Primeira configuração (uma vez, na UI)
 
 Já existem, criados por API: juiz `demo-judge-atendimento`, fila `demo-qualidade-atendimento`,
-dataset `demo-atendimento-golden`, knowledge base `demo-central-de-ajuda`, agentes `demo-atendimento` e
-`demo-atendimento-kb` e o juiz dele, `demo-judge-atendimento-kb`. Criados na UI: as automações `demo-reprovadas-para-revisao` e
+dataset `demo-atendimento-golden`, knowledge base `demo-central-de-ajuda`, agente
+`demo-atendimento-kb` e o juiz dele, `demo-judge-atendimento-kb`. Criados na UI: a automação
 `demo-reprovadas-kb-para-revisao` e os dois experimentos. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
 
 1. **Definições de anotação** (Sympla - Stage › Annotations):
@@ -157,8 +157,8 @@ Tudo ✔.
 
 ## Dois jeitos de montar o ciclo
 
-A pergunta é: quem faz o trabalho, o seu código ou o Toqan? A página e os scripts usam o primeiro jeito. O segundo está montado no
-Toqan para comparar.
+A pergunta é: quem faz o trabalho, o seu código ou o Toqan? Os scripts usam o primeiro jeito; na página, o seletor ao lado
+de "Enviar" escolhe entre os dois.
 
 | | Nosso código | Agente + automação |
 |---|---|---|
@@ -191,9 +191,6 @@ Para corrigir a nota do juiz, mande para o endpoint de anotação (o mesmo do sc
 
 Um agente novo pode vir com busca na web ligada. Desligue, senão ele responde com textos de fora da base.
 
-Há também o agente `demo-atendimento`, sem knowledge base: quem chama busca os textos e manda em `variables.snippets`. Ele usa o juiz
-`demo-judge-atendimento` e a automação `demo-reprovadas-para-revisao`, e serve de comparação no experimento abaixo.
-
 ### Quando o juiz erra: antes e depois
 
 O primeiro juiz do `demo-atendimento-kb` reprovava respostas certas. Ele lia os textos de ajuda só nas instruções, e o agente os recebe
@@ -209,20 +206,21 @@ também `{{input.retrievals}}` e `{{output.tools_called}}`. Nas mesmas 8 respost
 
 O juiz novo não é só mais generoso: continua reprovando o que a base não cobre. A lição: uma pessoa também precisa conferir o juiz.
 
-### Experimento: `demo-agente-vs-agente-kb`
+### Experimento: `demo-codigo-vs-agente`
 
-Mesmo dataset, juiz novo e as três anotações. Entre as rodadas (22/12/2026) só mudou a nossa busca, que passou de 2 para 3 textos:
+Compara as duas opções do seletor: mesmo dataset, juiz novo e as três anotações (rodada 1, 22/12/2026):
 
-| | `demo-atendimento` | `demo-atendimento-kb` |
+| | Nosso código (`bot_v1`) | Managed agent (`demo-atendimento-kb`) |
 |---|---|---|
-| Rodada 1 (2 textos) | média 4,33, 12 de 15 aprovadas | média 4,93, 15 de 15 |
-| Rodada 2 (3 textos) | média 4,67, 14 de 15 aprovadas | média 4,73, 14 de 15 |
-| Tempo médio (rodada 2) | 0,8 s, sem contar a busca | 2,6 s |
-| Custo por resposta (rodada 2) | US$ 0,00006 | US$ 0,00021 |
+| Textos de ajuda | 3, já no dataset | 5 por busca |
+| Nota média | 4,53 | 4,87 |
+| Aprovadas | 13 de 15 | 15 de 15 |
+| Tempo médio | 0,9 s, sem contar a busca | 2,9 s |
+| Custo por resposta | US$ 0,00006 | US$ 0,00021 |
 
-A vantagem quase sumiu: parte dela parece vir da busca, não do agente. Com 2 textos, faltava o de reembolso na linha 11. Na rodada 2, os dois
-erram a linha 13: a base não diz se a taxa é devolvida em evento adiado, um respondeu que sim e o outro que não. O agente com knowledge
-base não mudou e foi de 15 para 14 aprovadas: diferenças de uma ou duas linhas são ruído.
+A diferença vem de duas linhas em que a base não responde: 10 (criptomoeda) e 13 (taxa em evento adiado). O nosso código afirmou algo que
+não está na base; o agente disse que a central não informa. É uma rodada só, com 15 perguntas, e as notas mudam de uma rodada para outra:
+use para escolher o que revisar, não para declarar um vencedor.
 
 ## Roteiro da chamada
 
@@ -266,7 +264,8 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 - `04_dataset.py`: substitui as linhas de `demo-atendimento-golden` (rodar de novo não duplica).
 - `05_experiment.py`: cria `demo-bot-v1-vs-v2` (duas colunas de prompt, mesmo modelo, mesmos trechos).
   Se a API recusar, imprime os passos para montar na UI. As anotações só dá para adicionar pela UI.
-- `app/server.py`: a página de atendimento; o painel "O ciclo de qualidade" segue a resposta selecionada,
+- `app/server.py`: a página de atendimento; o seletor "Nosso código" / "Agente demo-atendimento-kb" muda quem responde, julga e põe na fila
+  (com o agente, a página só lê do Toqan a nota e a fila); o painel "O ciclo de qualidade" segue a resposta selecionada,
   "Ver o fluxo ilustrado" mostra para onde vai cada resposta (aprovada, reprovada com ou sem resposta ideal) e
   "Ver request enviado ao Toqan" mostra o corpo da anotação. Perguntas ficam em `runs/<id>.page.jsonl`, e o
   `04_dataset.py` leva as respostas ideais anotadas aqui (ou na fila) para o dataset.
@@ -285,7 +284,7 @@ Os dois padrões estão em [Dois jeitos de montar o ciclo](#dois-jeitos-de-monta
 uv run scripts/00_check.py --reset
 ```
 
-Esvazia a fila da demo. Juiz, fila, dataset, experimento, knowledge base, agentes e automação ficam (todos com prefixo `demo-`).
+Esvazia a fila da demo. Juiz, fila, dataset, experimento, knowledge base, agente e automação ficam (todos com prefixo `demo-`).
 
 ## Testes
 
