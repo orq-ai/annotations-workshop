@@ -40,7 +40,8 @@ def main() -> None:
     cfg = Config.load()
     api = ToqanAPI(cfg)
     logs = sorted(RUNS.glob("*.annotations.jsonl"))
-    run_files = {log.with_name(log.name.replace(".annotations.jsonl", ".jsonl")) for log in logs}
+    # chat-page sessions too: their answers can be annotated on the page or in the Toqan queue
+    run_files = set(RUNS.glob("*.page.jsonl")) | {log.with_name(log.name.replace(".annotations.jsonl", ".jsonl")) for log in logs}
     if latest := latest_run():
         run_files.add(latest)
     with Console().status("lendo anotações humanas no Toqan…"):

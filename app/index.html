@@ -6,119 +6,128 @@
 <title>Atendimento Sympla (demo)</title>
 <style>
   :root {
-    --bg: oklch(97.5% 0.004 260); --card: oklch(99.5% 0.002 260); --line: oklch(91% 0.008 260);
-    --ink: oklch(24% 0.02 260); --mute: oklch(52% 0.015 260); --acc: oklch(50% 0.17 265);
-    --ok: oklch(45% 0.12 150); --ok-bg: oklch(95% 0.04 150); --bad: oklch(48% 0.17 28); --bad-bg: oklch(95% 0.03 28);
-    --sp-xs: 4px; --sp-sm: 8px; --sp-md: 12px; --sp-lg: 16px; --sp-xl: 24px; --sp-2xl: 32px;
+    --bg: oklch(97.5% 0.004 260); --card: oklch(99.5% 0.002 260); --line: oklch(89% 0.01 260);
+    --ink: oklch(24% 0.02 260); --mute: oklch(45% 0.018 260); --acc: oklch(50% 0.17 265); --tint: oklch(94% 0.025 265);
+    --ok: oklch(42% 0.12 150); --bad: oklch(48% 0.17 28); --bad-bg: oklch(95% 0.03 28);
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg);
-         display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-height: 100vh; }
-  main { padding: var(--sp-xl) var(--sp-2xl) 0; max-width: 820px; display: flex; flex-direction: column; min-height: 100vh; }
-  aside { border-left: 1px solid var(--line); padding: var(--sp-xl) var(--sp-lg); font-size: 14px; overflow-wrap: anywhere; }
-  aside a { display: block; color: var(--acc); margin: var(--sp-xs) 0; }
-  aside p { color: var(--mute); margin-top: var(--sp-lg); }
-  h1 { font-size: 22px; margin: 0 0 var(--sp-md); letter-spacing: -0.01em; }
-  button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
-           border-radius: 6px; padding: var(--sp-xs) var(--sp-md); cursor: pointer; }
+         display: grid; grid-template-columns: minmax(0, 1fr) 370px; min-height: 100vh; }
+  main { padding: 24px 32px 0; max-width: 860px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; min-height: 100vh; }
+  h1 { font-size: 22px; margin: 0; }
+  a, summary { color: var(--acc); }
+  summary { cursor: pointer; width: max-content; }
+  :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  button { font: inherit; font-size: 15px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+           border-radius: 6px; padding: 5px 12px; cursor: pointer; }
   button:hover { border-color: var(--mute); }
-  button.primary, button.on { background: var(--acc); color: var(--card); border-color: var(--acc); }
-  .link { border: 0; background: none; padding: 0; color: var(--acc); text-decoration: underline; font-size: 13px; }
+  button:disabled { opacity: .6; cursor: default; }
+  button.primary, button[aria-pressed=true] { background: var(--acc); color: var(--card); border-color: var(--acc); }
+  .sub { color: var(--mute); margin: 2px 0 24px; }
+  .down { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
 
-  /* guide */
-  details.guide { margin-bottom: var(--sp-lg); color: var(--mute); font-size: 14px; }
-  details.guide summary { cursor: pointer; color: var(--acc); }
-  details.guide ol { margin: var(--sp-sm) 0 0; padding-left: 20px; } details.guide li { margin: 2px 0; }
-  .down { background: var(--bad-bg); color: var(--bad); border-radius: 8px; padding: var(--sp-md) var(--sp-lg); margin-bottom: var(--sp-lg); }
+  /* the loop */
+  aside { border-left: 1px solid var(--line); background: var(--card); padding: 24px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+  h2 { font-size: 17px; margin: 0 0 16px; }
+  #loop { list-style: none; margin: 0; padding: 0; }
+  #loop li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding-bottom: 16px; position: relative; }
+  #loop li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: var(--line); }
+  .n { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center;
+       font-size: 14px; font-weight: 600; color: var(--mute); background: var(--card); }
+  .done .n { border-color: var(--ok); color: var(--ok); }
+  .now .n { background: var(--acc); border-color: var(--acc); color: var(--card); }
+  .now .step { background: var(--tint); border-radius: 8px; padding: 4px 12px 10px; margin: -4px 0 0 -4px; }
+  .step { overflow-wrap: anywhere; }
+  .step b { display: block; line-height: 28px; }
+  .step p { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.4; }
+  .step .st { color: var(--ink); font-weight: 600; }
+  .step a, .tech { font-size: 14px; }
+  .tech { color: var(--mute); margin: 8px 0 0; overflow-wrap: anywhere; }
 
   /* thread */
-  #thread { flex: 1; display: flex; flex-direction: column; gap: var(--sp-xl); padding-bottom: var(--sp-xl); }
-  .empty { color: var(--mute); margin: var(--sp-2xl) 0; }
-  .msg { display: grid; gap: var(--sp-sm); }
-  .q { justify-self: end; max-width: 80%; background: oklch(93% 0.03 265); border-radius: 12px 12px 2px 12px;
-       padding: var(--sp-sm) var(--sp-md); }
-  .bot { background: var(--card); border: 1px solid var(--line); border-radius: 12px 12px 12px 2px; padding: var(--sp-md) var(--sp-lg); max-width: 92%; }
-  .a { white-space: pre-wrap; max-width: 68ch; }
-  .verdict { display: flex; gap: var(--sp-sm); align-items: baseline; flex-wrap: wrap; margin-top: var(--sp-md); font-size: 14px; }
-  .chip { padding: 1px var(--sp-sm); border-radius: 99px; background: var(--bg); color: var(--mute); font-weight: 600; font-size: 13px; white-space: nowrap; }
-  .chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.bad { background: var(--bad-bg); color: var(--bad); }
-  .why { color: var(--mute); flex: 1 1 300px; }
-  .foot { display: flex; gap: var(--sp-md); align-items: center; margin-top: var(--sp-sm); font-size: 13px; color: var(--mute); }
-  .foot a { color: var(--mute); }
+  #thread { flex: 1; display: flex; flex-direction: column; gap: 24px; padding-bottom: 24px; }
+  .msg { scroll-margin-bottom: 150px; }
+  .q { width: fit-content; max-width: 80%; margin: 0 0 8px auto; background: oklch(93% 0.03 265); border-radius: 12px 12px 2px 12px; padding: 8px 12px; overflow-wrap: anywhere; }
+  .bot { background: var(--card); border: 1px solid var(--line); border-radius: 12px 12px 12px 2px; padding: 16px; }
+  .several .current .bot { border-color: var(--acc); }
+  .a { white-space: pre-wrap; max-width: 68ch; overflow-wrap: anywhere; }
+  dl { margin: 16px 0; border-top: 1px solid var(--line); }
+  dl div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--mute); } dd { margin: 0; overflow-wrap: anywhere; }
+  .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
 
-  /* review panel */
-  details.review { margin-top: var(--sp-sm); }
-  details.review summary { cursor: pointer; font-size: 14px; color: var(--acc); width: max-content; }
-  .panel { display: grid; gap: var(--sp-md); margin-top: var(--sp-md); padding-top: var(--sp-md); border-top: 1px solid var(--line); font-size: 14px; }
-  .row { display: flex; gap: var(--sp-sm); flex-wrap: wrap; align-items: center; }
-  .label { color: var(--mute); min-width: 84px; }
-  .problems label { white-space: nowrap; }
-  textarea, input, select { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: var(--sp-sm); background: var(--card); color: var(--ink); }
-  textarea { width: 100%; min-height: 64px; }
-  .count { font-size: 12px; color: var(--mute); margin-left: auto; }
-  .err { color: var(--bad); font-size: 13px; }
-  pre { background: oklch(22% 0.02 260); color: oklch(88% 0.01 260); font-size: 12px; line-height: 1.55; padding: var(--sp-md);
-        border-radius: 6px; overflow: auto; margin: 0; max-height: 240px; }
+  /* review */
+  .form { display: grid; gap: 14px; margin-top: 14px; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px 14px; flex-wrap: wrap; }
+  legend, .lab { display: block; padding: 0; font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  textarea, input[type=text] { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: var(--card); color: var(--ink); }
+  .actions { display: flex; align-items: center; justify-content: space-between; }
+  .count { font-size: 14px; color: var(--mute); }
+  .saved { margin-bottom: 14px; } .saved p { margin: 4px 0 8px; }
+  pre { background: var(--ink); color: oklch(92% 0.01 260); font-size: 13px; padding: 12px; border-radius: 6px; overflow: auto; max-height: 260px; }
 
   /* composer */
-  .composer { position: sticky; bottom: 0; background: var(--bg); padding: var(--sp-md) 0 var(--sp-lg); display: grid; gap: var(--sp-sm); }
-  .composer form { display: flex; gap: var(--sp-sm); }
-  .composer input { flex: 1; padding: var(--sp-sm) var(--sp-md); font-size: 16px; }
-  .composer button.primary { padding: var(--sp-sm) var(--sp-lg); font-size: 15px; }
-  .examples { display: flex; gap: var(--sp-xs) var(--sp-sm); flex-wrap: wrap; align-items: center; font-size: 13px; }
-  .examples span { color: var(--mute); }
-  .examples button { font-size: 13px; padding: 2px var(--sp-sm); border-radius: 99px; max-width: 34ch;
-                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @media (max-width: 760px) { body { grid-template-columns: 1fr; } aside { border-left: 0; border-top: 1px solid var(--line); } main { padding: var(--sp-lg); } }
+  .composer { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0 20px; }
+  #ask { display: flex; gap: 8px; margin-bottom: 12px; }
+  #examples { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  #examples button { text-align: left; padding: 8px 12px; }
+  #examples span { display: block; color: var(--mute); font-size: 14px; }
+
+  @media (max-width: 850px) {
+    body { display: flex; flex-direction: column; }
+    main { padding: 20px 16px 0; flex: 1; min-height: 0; }
+    /* only the current step, so the chat stays on screen */
+    aside { order: -1; position: sticky; z-index: 1; height: auto; border-left: 0; border-bottom: 1px solid var(--line); padding: 12px 16px 0; }
+    #loop li:not(.shown), #loop li::before, .tech { display: none; }
+    h2 { margin-bottom: 8px; }
+  }
 </style>
 </head>
 <body>
 <main>
   <h1>Atendimento Sympla (demo)</h1>
+  <p class="sub">Acompanhe uma resposta do bot até virar melhoria.</p>
   <div class="down" id="down" hidden>
     O servidor não está rodando. No terminal, na pasta do projeto: <code>uv run app/server.py</code>,
     depois abra <b>http://localhost:8000</b>.
   </div>
-  <details class="guide" id="guide" open>
-    <summary>Como usar</summary>
-    <ol>
-      <li>Faça uma pergunta como cliente (ou clique num exemplo embaixo).</li>
-      <li>O bot responde; em 10–30 s o juiz dá a nota e diz por quê.</li>
-      <li>Nota &lt; 4 vai direto para a fila de revisão no Toqan.</li>
-      <li>Abra <b>Revisar</b> para anotar como atendente; respostas ideais viram dataset.</li>
-    </ol>
-  </details>
-  <div id="thread"><p class="empty">Nenhuma pergunta ainda.</p></div>
+  <div id="thread"><p class="sub" id="empty">Escolha um exemplo abaixo. Os tipos difíceis costumam ser reprovados e mostram o ciclo inteiro.</p></div>
   <div class="composer">
     <form id="ask">
-      <input id="question" placeholder="Pergunta do cliente…" autocomplete="off" required>
+      <input type="text" id="question" aria-label="Pergunta do cliente" placeholder="Pergunta do cliente…" autocomplete="off" required>
       <button class="primary">Enviar</button>
     </form>
-    <div class="examples" id="examples"><span>Exemplos:</span></div>
+    <details id="more" open><summary>Exemplos</summary><div id="examples"></div></details>
   </div>
 </main>
 <aside>
-  <strong>No Toqan</strong>
-  <div id="links"></div>
-  <p>Filtro dos traces desta página: <code>metadata.demo_run</code> = <span id="run"></span></p>
+  <h2>O ciclo de qualidade</h2>
+  <ol id="loop"></ol>
+  <p class="tech" id="nolinks" hidden>Para ver os links do Toqan, ponha <code>TOQAN_WORKSPACE=&lt;slug&gt;</code> no <code>.env</code>
+    (o trecho depois de <code>/br/</code> na URL do Toqan).</p>
+  <p class="tech">Para achar os traces desta página no Toqan, filtre por <code>metadata.demo_run</code> = <code id="run"></code></p>
 </aside>
 <template id="tpl">
   <div class="msg">
     <div class="q"></div>
     <div class="bot">
-      <div class="a">…</div>
-      <div class="verdict" hidden><span class="chip judge">juiz avaliando…</span><span class="why"></span></div>
-      <div class="foot"><span class="trace"></span><a class="open" target="_blank">abrir no Toqan</a></div>
+      <div class="a">Respondendo…</div>
+      <dl aria-live="polite" hidden></dl>
+      <div class="saved" hidden>
+        <span class="ok">✔ Anotação salva no trace</span>
+        <p class="next"></p>
+        <details><summary>Ver request enviado ao Toqan</summary><pre></pre></details>
+      </div>
       <details class="review" hidden>
         <summary>Revisar</summary>
-        <div class="panel">
-          <div class="row quality"><span class="label">Qualidade</span>
-            <button data-v="correta">correta</button><button data-v="parcial">parcial</button><button data-v="errada">errada</button></div>
-          <div class="row problems"><span class="label">Problemas</span></div>
-          <textarea class="ideal" maxlength="3000" placeholder="Resposta ideal (opcional)"></textarea>
-          <div class="row"><button class="primary send">Enviar anotação</button><span class="count">0/3000</span></div>
-          <span class="err"></span>
-          <pre class="last" hidden></pre>
+        <div class="form">
+          <fieldset class="quality"><legend>Qualidade</legend>
+            <button type="button" aria-pressed="false">correta</button><button type="button" aria-pressed="false">parcial</button><button type="button" aria-pressed="false">errada</button></fieldset>
+          <fieldset class="problems"><legend>Problemas</legend></fieldset>
+          <label><span class="lab">Resposta ideal (opcional, vira caso de teste)</span><textarea class="ideal" rows="2" maxlength="3000"></textarea></label>
+          <div class="actions"><button type="button" class="primary send">Salvar anotação</button><span class="count">0/3000</span></div>
+          <span class="err bad" role="alert"></span>
         </div>
       </details>
     </div>
@@ -126,8 +135,21 @@
 </template>
 <script>
 const PROBLEMS = ["inventou informação", "não respondeu", "faltou passo", "tom inadequado", "fora da base"];
+// Toqan docs have no page for datasets or experiments yet, so those steps have no "Saiba mais"
+const DOCS = "https://router.toqan.ai/docs/pt-BR/ai-studio/observability/";
+const STEPS = [
+  { title: "Pergunta e resposta", docs: "traces", what: "Cada conversa fica registrada no Toqan como um trace." },
+  { title: "Juiz", docs: "trace-evaluations", what: "Uma IA dá nota de 1 a 5. A partir de 4, aprova." },
+  { title: "Fila de anotação", docs: "annotation-queues", what: "Respostas que uma pessoa precisa revisar.", key: "queue", link: "abrir filas" },
+  { title: "Anotação", docs: "annotations", what: "A pessoa diz o que está errado e qual seria a resposta ideal." },
+  { title: "Dataset", what: "Respostas ideais viram casos de teste.", key: "dataset", link: "abrir datasets" },
+  { title: "Experimento", what: "Compara o prompt atual com o novo nesses casos.", key: "experiment", link: "abrir experimentos" },
+];
 let CFG = {};
+let current = null; // the answer the loop is showing
 const $ = (s, el = document) => el.querySelector(s);
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const link = (href, text) => make("a", { href, target: "_blank", rel: "noopener", textContent: text });
 
 async function api(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -144,18 +166,107 @@ function richText(el, text) {
 }
 
 async function boot() {
+  drawLoop();
   try { CFG = await api("/api/config"); } catch { $("#down").hidden = false; return; }
   $("#run").textContent = CFG.run;
-  if (!CFG.links) {
-    $("#links").innerHTML = '<p>Para os links, ponha <code>TOQAN_WORKSPACE=&lt;slug&gt;</code> no <code>.env</code> (o trecho depois de <code>/br/</code> na URL do Toqan).</p>';
-  }
-  for (const [t, href] of CFG.links || []) {
-    $("#links").append(Object.assign(document.createElement("a"), { href, target: "_blank", textContent: t }));
-  }
+  $("#nolinks").hidden = !!CFG.links;
+  drawLoop();
   for (const ex of await api("/api/examples")) {
-    const b = Object.assign(document.createElement("button"), { type: "button", textContent: ex.question, title: `${ex.kind}: ${ex.question}` });
+    const b = make("button", { type: "button" }, make("b", { textContent: ex.label }), make("span", { textContent: ex.question }));
     b.onclick = () => { $("#question").value = ex.question; $("#ask").requestSubmit(); };
     $("#examples").append(b);
+  }
+}
+
+// Where one answer is in the loop: step in progress (-1 = none), finished steps, a sentence per step.
+function progress(m) {
+  if (!m) return { now: 0, done: [], st: ["Comece com uma pergunta"] };
+  if (m.error) return { now: -1, done: [], st: ["O bot não respondeu"] };
+  if (!m.answer) return { now: 0, done: [], st: ["O bot está respondendo"] };
+  if (!m.trace_id) return { now: -1, done: [], st: ["Sem trace, o ciclo para aqui"] };
+  const done = [0], st = ["Trace registrado"];
+  let now = -1;
+  if (m.blocked) st[1] = "Bloqueada antes do bot responder, nada a avaliar";
+  else if (m.judgeError) st[1] = "Falhou: " + m.judgeError;
+  else if (!m.judge) { now = 1; st[1] = "Avaliando, leva de 10 a 30 s"; }
+  else {
+    const j = m.judge;
+    done.push(1);
+    st[1] = `Nota ${j.score} de 5, ${j.passed ? "aprovada" : "reprovada"}`;
+    if (j.passed) st[2] = "Não entrou: não precisa de revisão";
+    else {
+      if (j.queued) { done.push(2); st[2] = `Entrou na fila: ${j.score} é menor que 4`; }
+      else st[2] = "Não entrou: fila não encontrada, rode scripts/00_check.py";
+      now = 3;
+      st[3] = "Sua vez: revise a resposta";
+    }
+  }
+  if (m.annotated) {
+    done.push(3);
+    st[3] = "Anotação salva no trace";
+    st[4] = m.hasIdeal ? "Próximo: rode scripts/04_dataset.py" : "Sem resposta ideal, nada a levar";
+    if (m.hasIdeal) st[5] = "Depois: scripts/05_experiment.py";
+    if (now !== 1) now = m.hasIdeal ? 4 : -1;
+  }
+  return { now, done, st };
+}
+
+function drawLoop() {
+  const { now, done, st } = progress(current);
+  const shown = now >= 0 ? now : Math.max(0, ...st.keys());
+  $("#loop").replaceChildren(...STEPS.map((s, i) => {
+    const step = make("div", { className: "step" }, make("b", { textContent: s.title }), make("p", { textContent: s.what + " " }));
+    if (s.docs) {
+      const more = link(DOCS + s.docs, "Saiba mais");
+      more.setAttribute("aria-label", "Saiba mais: " + s.title);
+      step.lastChild.append(more);
+    }
+    if (st[i]) step.append(make("p", { className: "st", textContent: st[i] }));
+    if (i === 0 && current?.toqan_url) step.append(link(current.toqan_url, "abrir trace"));
+    if (s.key && CFG.links) step.append(link(CFG.links[s.key], s.link), make("p", { className: "tech", textContent: CFG[s.key] }));
+    const li = make("li", { className: [i === now ? "now" : done.includes(i) ? "done" : "", i === shown ? "shown" : ""].join(" ") },
+      make("span", { className: "n", textContent: done.includes(i) ? "✔" : i + 1 }), step);
+    if (i === now) li.setAttribute("aria-current", "step");
+    return li;
+  }));
+}
+
+function select(m) {
+  if (current === m) return;
+  current?.el.classList.remove("current");
+  current = m;
+  m.el.classList.add("current");
+  update(m);
+}
+
+const row = (term, ...value) => make("div", {}, make("dt", { textContent: term }), make("dd", {}, ...value));
+
+// Redraw one answer from its state; the loop follows if it is the selected one.
+function update(m) {
+  const el = m.el, j = m.judge, rows = [];
+  if (m.trace_id) rows.push(row("Trace", ...(m.toqan_url ? [link(m.toqan_url, "abrir no Toqan"), " "] : []), make("code", { textContent: m.trace_id })));
+  if (m.blocked) rows.push(row("Bloqueio", "Barrada pela política de dados, o bot não respondeu."));
+  else if (m.trace_id) {
+    if (m.judgeError) rows.push(row("Juiz", make("span", { className: "bad", textContent: "Falhou: " }), m.judgeError));
+    else if (!j) rows.push(row("Juiz", "Avaliando a resposta…"));
+    else {
+      rows.push(row("Juiz", make("span", { className: j.passed ? "ok" : "bad", textContent: `${j.score} de 5, ${j.passed ? "aprovada" : "reprovada"}.` }), " " + (j.explanation || "")));
+      rows.push(row("Fila", j.passed ? "Aprovada, não precisa de revisão."
+        : j.queued ? "Na fila de anotação, porque a nota é menor que 4."
+        : "Reprovada, mas a fila não foi encontrada no Toqan."));
+    }
+    if (m.annotated) rows.push(row("Pessoa", "Revisada" + (m.quality ? ": " + m.quality : "")));
+    else if (j && !j.passed) rows.push(row("Pessoa", "Aguardando revisão"));
+  }
+  $("dl", el).replaceChildren(...rows);
+  $("dl", el).hidden = !rows.length;
+  if (m !== current) return;
+  drawLoop();
+  // a failed answer is waiting for a person: open its form, once
+  if (j && !j.passed && !m.annotated && !m.opened) {
+    m.opened = true;
+    $(".review", el).open = true;
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 }
 
@@ -164,84 +275,76 @@ $("#ask").addEventListener("submit", async (e) => {
   const q = $("#question").value.trim();
   if (!q) return;
   $("#question").value = "";
-  $("#guide").open = false;
-  $(".empty")?.remove();
+  $("#more").open = false;
+  $("#empty")?.remove();
   const el = $("#tpl").content.firstElementChild.cloneNode(true);
+  const m = { el };
   $(".q", el).textContent = q;
   $("#thread").append(el);
+  $("#thread").classList.toggle("several", $("#thread").children.length > 1);
+  el.addEventListener("click", () => select(m));
+  el.addEventListener("focusin", () => select(m));
+  select(m);
   el.scrollIntoView({ behavior: "smooth", block: "end" });
   try {
-    render(el, await api("/api/ask", { question: q }));
+    Object.assign(m, await api("/api/ask", { question: q }));
+    m.answer ||= "(resposta vazia)";
+    richText($(".a", el), m.answer);
   } catch (err) {
+    m.error = err.message;
     $(".a", el).textContent = "Erro: " + err.message;
   }
+  update(m);
+  if (m.error || m.blocked || !m.trace_id || !m.span_id) return;
+  setupReview(m);
+  pollJudge(m);
 });
 
-function render(el, m) {
-  richText($(".a", el), m.answer);
-  $(".trace", el).textContent = m.trace_id ? "trace " + m.trace_id.slice(0, 12) : "sem trace";
-  if (m.toqan_url) $(".open", el).href = m.toqan_url; else $(".open", el).hidden = true;
-  $(".verdict", el).hidden = false;
-  if (m.blocked) { $(".judge", el).textContent = "bloqueado pelo guardrail"; return; }
-  $(".review", el).hidden = false;
-
+function setupReview(m) {
+  const el = m.el, ideal = $(".ideal", el), err = $(".err", el), buttons = [...el.querySelectorAll(".quality button")];
   let quality = null;
-  $(".quality", el).addEventListener("click", (e) => {
-    if (!e.target.dataset.v) return;
-    quality = e.target.dataset.v;
-    el.querySelectorAll(".quality button").forEach((b) => b.classList.toggle("on", b === e.target));
-  });
-  for (const p of PROBLEMS) {
-    const l = document.createElement("label");
-    l.innerHTML = '<input type="checkbox"> ';
-    l.firstChild.value = p;
-    l.append(p);
-    $(".problems", el).append(l);
-  }
-  const ideal = $(".ideal", el);
-  ideal.addEventListener("input", () => ($(".count", el).textContent = `${ideal.value.length}/3000`));
+  $(".review", el).hidden = false;
+  for (const b of buttons) b.onclick = () => { quality = b.textContent; buttons.forEach((o) => o.setAttribute("aria-pressed", o === b)); };
+  for (const p of PROBLEMS) $(".problems", el).append(make("label", {}, make("input", { type: "checkbox", value: p }), " " + p));
+  ideal.oninput = () => ($(".count", el).textContent = `${ideal.value.length}/3000`);
 
-  $(".send", el).addEventListener("click", () => {
-    const entries = [];
+  $(".send", el).onclick = async (e) => {
+    const entries = [], text = ideal.value.trim();
     if (quality) entries.push({ key: CFG.prefix + "qualidade", value: quality });
     const probs = [...el.querySelectorAll(".problems input:checked")].map((c) => c.value);
     if (probs.length) entries.push({ key: CFG.prefix + "problemas", value: probs });
-    if (ideal.value.trim()) entries.push({ key: CFG.prefix + "resposta-ideal", value: ideal.value.trim() });
-    if (!entries.length) return showError(el, "Escolha a qualidade, um problema ou escreva a resposta ideal.");
-    send(el, "/api/annotate", { trace_id: m.trace_id, span_id: m.span_id, entries });
-  });
-
-  pollJudge(el, m);
+    if (text) entries.push({ key: CFG.prefix + "resposta-ideal", value: text });
+    err.textContent = entries.length ? "" : "Escolha a qualidade, um problema ou escreva a resposta ideal.";
+    if (!entries.length) return;
+    e.target.disabled = true;
+    try {
+      const res = await api("/api/annotate", { trace_id: m.trace_id, span_id: m.span_id, entries });
+      m.annotated = true;
+      m.hasIdeal ||= !!text;
+      m.quality = quality;
+      $("pre", el).textContent = `${res.request.method} ${res.request.path} → ${res.status}\n` + JSON.stringify(res.request.body, null, 2);
+      $(".next", el).textContent = m.hasIdeal ? "Próximo passo: scripts/04_dataset.py leva a resposta ideal ao dataset."
+        : "Sem resposta ideal, esta anotação não vai para o dataset.";
+      $(".saved", el).hidden = false;
+      $(".review", el).open = false;
+      $(".review summary", el).textContent = "Revisar de novo";
+      update(m);
+    } catch (error) { err.textContent = error.message; }
+    e.target.disabled = false;
+  };
 }
 
-function showError(el, msg) { $(".err", el).textContent = msg; }
-
-async function send(el, path, body) {
-  showError(el, "");
-  try {
-    const res = await api(path, body);
-    const pre = $(".last", el);
-    pre.hidden = false;
-    pre.textContent = `${res.request.method} ${res.request.path} → ${res.status}\n` + JSON.stringify(res.request.body, null, 2);
-  } catch (err) { showError(el, err.message); }
-}
-
-async function pollJudge(el, m) {
-  const chip = $(".judge", el);
+async function pollJudge(m) {
   const started = Date.now();
-  while (Date.now() - started < 120000) {
-    let j;
-    try { j = await api("/api/judge/" + m.trace_id); } catch (err) { chip.textContent = "juiz falhou: " + err.message; return; }
-    if (j.status === "done") {
-      chip.textContent = `nota ${j.score} · ${j.passed ? "aprovada" : "reprovada"}`;
-      chip.classList.add(j.passed ? "ok" : "bad");
-      $(".why", el).textContent = j.explanation || "";
-      if (j.queued) chip.textContent += " → fila de revisão";
-      return;
-    }
-    await new Promise((r) => setTimeout(r, 3000));
+  while (!m.judge && !m.judgeError) {
+    try {
+      const j = await api("/api/judge/" + m.trace_id);
+      if (j.status === "done") m.judge = j;
+      else if (Date.now() - started > 120000) m.judgeError = "sem resultado depois de 2 minutos";
+    } catch (err) { m.judgeError = err.message; }
+    if (!m.judge && !m.judgeError) await new Promise((r) => setTimeout(r, 3000));
   }
-  chip.textContent = "sem resultado ainda";
+  update(m);
 }
 
 boot();

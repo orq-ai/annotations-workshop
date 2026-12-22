@@ -20,8 +20,9 @@ def _norm(q: str) -> str:
     return " ".join(q.split()).rstrip("?!. ")
 
 
-def _run_file(log: Path) -> Path:
-    return log.with_name(log.name.replace(".annotations.jsonl", ".jsonl"))
+def _run_files(log: Path) -> list[Path]:
+    """Where the log's questions are: a script run (X.jsonl) or a chat-page session (X.page.jsonl)."""
+    return [log.with_name(log.name.replace(".annotations.jsonl", ext)) for ext in (".jsonl", ".page.jsonl")]
 
 
 def _questions(run_files) -> dict[str, str]:
@@ -40,7 +41,7 @@ def _from_toqan(api: ToqanAPI, run_files) -> list[tuple[str, str]]:
 def _from_logs(logs) -> list[tuple[str, str]]:
     out = []
     for log in logs:
-        questions = _questions([_run_file(log)])
+        questions = _questions(_run_files(log))
         for row in read_jsonl(log):
             for e in row["entries"]:
                 if (e.get("key") or "").endswith(IDEAL_SUFFIX) and row["trace_id"] in questions:
@@ -53,7 +54,8 @@ def golden_rows(golden_path: Path, annotation_logs: list[Path], api: ToqanAPI | 
     for g in read_jsonl(golden_path):
         rows.setdefault(_norm(g["question"]), {**g, "source": "golden"})
     reviewed = _from_toqan(api, run_files) if api and run_files else []
-    for question, ideal in reviewed or _from_logs(annotation_logs):
+    # Toqan last, so it wins; the logs cover annotations Toqan has not indexed yet
+    for question, ideal in _from_logs(annotation_logs) + reviewed:
         key = _norm(question)
         rows[key] = {"question": rows.get(key, {}).get("question", question), "expected_output": ideal, "source": "revisão"}
     return list(rows.values())
