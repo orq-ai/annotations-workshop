@@ -110,4 +110,7 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 - An agent that queries the knowledge base through its tools returns the texts in the tool result, not in the instructions. The judge reads
   only `{{input.system_instructions}}`, so it scored correct answers 2–3 as invented. Searching first and passing the texts in the
   instructions scored 5.
+- Experiments: MCP `create_experiment` and `list_experiment_runs` answered `Unavailable` for every request (even an empty experiment);
+  the UI works. `create_experiment` has no field for annotation definitions: add them in the UI (they work on a finished run too).
+- Experiment `demo-bot-v1-vs-v2`: `01MAEPVE8HBPXCZA7NZX11TA1F`.
 - `GET /v2/annotation-queues/{id}/items` returns 10 items by default; `limit=50` works.
