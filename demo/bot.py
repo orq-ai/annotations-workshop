@@ -3,24 +3,20 @@
 from __future__ import annotations
 
 import json
-import re
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
 
 from demo.config import Config
-from demo.toqan import REGION_HINT, ToqanError
+from demo.toqan import REGION_HINT, ToqanAPI, ToqanError
 
+KB_NAME = "central-de-ajuda"
 BLOCKED_ANSWER = "Pedido bloqueado pela política de dados (guardrail). Não envie CPF, cartão ou dados pessoais no chat."
-# ponytail: stopword list tiny on purpose; a real bot would use embeddings
-STOPWORDS = {"como", "para", "meu", "minha", "uma", "que", "com", "por", "dos", "das", "nos", "pelo", "pela", "sobre"}
 
 
 @dataclass
 class Snippet:
-    id: str
     title: str
     text: str
 
@@ -36,19 +32,26 @@ class BotAnswer:
 
 
 def load_kb(path: Path = Path("data/kb.jsonl")) -> list[Snippet]:
-    return [Snippet(**json.loads(line)) for line in path.read_text().splitlines() if line.strip()]
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return [Snippet(r["title"], r["text"]) for r in rows]
 
 
-def _tokens(text: str) -> set[str]:
-    plain = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
-    return {t for t in re.findall(r"[a-z0-9]+", plain) if len(t) > 2 and t not in STOPWORDS}
+def find_kb(api: ToqanAPI, cfg: Config) -> dict | None:
+    bases = api.get("/v2/knowledge", {"limit": 50}).get("data", [])
+    return next((b for b in bases if b.get("key") == cfg.name(KB_NAME)), None)
 
 
-def retrieve(question: str, kb: list[Snippet], k: int = 2) -> list[Snippet]:
-    q = _tokens(question)
-    scored = [(len(q & _tokens(s.title + " " + s.text)), i, s) for i, s in enumerate(kb)]
-    ranked = sorted((x for x in scored if x[0] > 0), key=lambda x: (-x[0], x[1]))
-    return [s for _, _, s in ranked[:k]]
+def search_kb(api: ToqanAPI, cfg: Config, question: str, k: int = 2) -> list[Snippet]:
+    """The k help texts closest to the question, from the Toqan knowledge base."""
+    kb = find_kb(api, cfg)
+    if kb is None:
+        name = cfg.name(KB_NAME)
+        raise ToqanError(404, f"knowledge base {name} não existe", f"Falta a knowledge base {name}: rode scripts/00_check.py")
+    out = []
+    for m in api.post(f"/v2/knowledge/{kb['_id']}/search", {"query": question, "top_k": k}).get("matches", []):
+        title, _, text = m["text"].partition("\n")  # chunk = title, newline, text (demo.checks.create_kb)
+        out.append(Snippet(title, text))
+    return out
 
 
 def format_snippets(snippets: list[Snippet]) -> str:
@@ -79,7 +82,8 @@ def ask(
     prompt_version: str = "v1",
     client: httpx.Client | None = None,
 ) -> BotAnswer:
-    snippets = retrieve(question, load_kb())
+    http = client or httpx.Client(timeout=60)
+    snippets = search_kb(ToqanAPI(cfg, http), cfg, question)
     body = {
         "model": cfg.model,
         "instructions": system_prompt(prompt_version, snippets),
@@ -87,7 +91,6 @@ def ask(
         "metadata": {"demo": "true", "demo_run": run_id, "source": source, "prompt_version": prompt_version},
         # no per-request guardrails: /responses accepts but ignores them; demo.judge.evaluate runs the judge
     }
-    http = client or httpx.Client(timeout=60)
     r = http.post(
         cfg.base_url + "/v3/router/responses",
         json=body,

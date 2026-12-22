@@ -4,7 +4,7 @@ uv run scripts/03_annotate_api.py                 # último run
 uv run scripts/03_annotate_api.py --run runs/X.jsonl
 
 Anota 3 respostas (qualidade + problemas + resposta ideal).
-(Correção de nota do juiz fica de fora: com a Responses API a nota não é gravada no trace.)
+(Correção de nota do juiz fica de fora: estes traces não têm a nota gravada; veja "Dois jeitos de montar o ciclo" no README.)
 """
 
 import argparse

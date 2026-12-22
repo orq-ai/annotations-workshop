@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from demo.annotations import build_body, correction, post_annotations, standard
+from demo.annotations import build_body, post_annotations, standard
 from demo.toqan import ToqanAPI, ToqanError
 from tests.conftest import Recorder
 
@@ -12,10 +12,8 @@ NOT_INDEXED = httpx.Response(404, json={"error": "span not found"})
 NO_DEFINITION = httpx.Response(404, json={"error": 'The human review with key "demo-qualidade" was not found.'})
 
 
-def test_standard_and_correction_shapes():
+def test_standard_shape():
     assert standard("demo-qualidade", "errada") == {"key": "demo-qualidade", "value": "errada"}
-    assert correction("ev1", False, "x") == {"parent_annotation_id": "ev1", "value": False, "explanation": "x"}
-    assert correction("ev1", 2) == {"parent_annotation_id": "ev1", "value": 2}
 
 
 def test_build_body_adds_identity():
@@ -27,7 +25,7 @@ def test_build_body_rejects_long_text():
     with pytest.raises(ValueError):
         build_body([standard("demo-resposta-ideal", "a" * 3001)])
     with pytest.raises(ValueError):
-        build_body([correction("ev1", 2, "a" * 3001)])
+        build_body([{"parent_annotation_id": "ev1", "value": 2, "explanation": "a" * 3001}])
     build_body([standard("demo-resposta-ideal", "a" * 3000)])
 
 

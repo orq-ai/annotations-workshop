@@ -6,10 +6,8 @@ import time
 from pathlib import Path
 
 from demo.config import Config
-from demo.judge import PASS_SCORE
 from demo.toqan import ToqanAPI
 
-VARIANTS = ("bot_v1", "bot_v2")
 DONE = {"completed", "failed", "cancelled", "error"}
 
 
@@ -41,12 +39,3 @@ def run_experiment(api: ToqanAPI, spec: dict, timeout_s: float = 600, poll_s: fl
     run_id = run.get("_id") or run.get("id")
     detail = api.mcp("get_experiment_run", {"experiment_id": exp_id, "run_id": run_id}) if run_id else {}
     return {"experiment_id": exp_id, "run": detail}
-
-
-def summarize(rows: list[dict]) -> dict[str, float | None]:
-    """rows: [{"bot_v1": score|None, "bot_v2": score|None}] → pass rate per variant (score >= 4)."""
-    out = {}
-    for v in VARIANTS:
-        scores = [r[v] for r in rows if r.get(v) is not None]
-        out[v] = round(sum(s >= PASS_SCORE for s in scores) / len(scores), 2) if scores else None
-    return out

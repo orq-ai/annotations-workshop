@@ -83,7 +83,8 @@ class ToqanAPI:
         )
 
     def queue_items(self, queue_id: str) -> list[dict]:
-        return self.get(f"/v2/annotation-queues/{queue_id}/items").get("data", [])
+        # ponytail: first 50 items (default is 10), follow has_more if the demo queue outgrows it
+        return self.get(f"/v2/annotation-queues/{queue_id}/items", {"limit": 50}).get("data", [])
 
     def add_queue_items(self, queue_id: str, items: list[dict]) -> None:
         self.post(f"/v2/annotation-queues/{queue_id}/items", {"items": items})

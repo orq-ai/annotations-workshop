@@ -4,13 +4,13 @@ import httpx
 from fastapi.testclient import TestClient
 
 from app.server import make_app
-from tests.conftest import Recorder, mcp_result
+from tests.conftest import Recorder, kb_result, mcp_result
 
 JUDGE_ID = "01MAD0P4720HYTE45J3DBSN0E5"
 EVALUATE = {"type": "number", "value": 2, "evaluator_id": JUDGE_ID, "passed": True, "explanation": "inventou"}
 
 
-def toqan(score=2, chat=None, gate=None):
+def toqan(score=2, chat=None, gate=None, kb=True):
 
     def handle(request: httpx.Request):
         path = request.url.path
@@ -25,6 +25,8 @@ def toqan(score=2, chat=None, gate=None):
             if name == "get_llm_eval":
                 return mcp_result({"_id": JUDGE_ID})
 
+        if found := kb_result(request):
+            return found if kb else httpx.Response(200, json={"data": []})
         if path.endswith("/annotation"):
             return httpx.Response(200, json={})
         if path.endswith("/evaluate"):
@@ -54,8 +56,15 @@ def test_ask_returns_trace_and_link():
     body = r.json()
     assert (body["answer"], body["trace_id"], body["span_id"], body["blocked"]) == ("Resposta.", "t1", "s1", False)
     assert body["toqan_url"].startswith("https://router.toqan.ai/br/sympla/traces/(trace:t1)?")
-    sent = json.loads(rec.requests[0].content)
+    assert "Reembolso" in [s["title"] for s in body["snippets"]]
+    sent = next(json.loads(r.content) for r in rec.requests if r.url.path.endswith("/router/responses"))
+    assert all(s["text"] in sent["instructions"] for s in body["snippets"])  # what the page shows is what the bot got
     assert sent["metadata"]["source"] == "chat-page"
+
+
+def test_ask_without_kb_says_what_to_do(cfg):
+    r = client_for(toqan(kb=False), cfg).post("/api/ask", json={"question": "Reembolso?"})
+    assert r.status_code == 502 and "00_check.py" in r.json()["detail"]
 
 
 def test_ask_blocked_by_guardrail_is_200_with_blocked_true(cfg):

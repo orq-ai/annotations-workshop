@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from demo.experiments import experiment_spec, run_experiment, summarize
+from demo.experiments import experiment_spec, run_experiment
 from demo.toqan import ToqanAPI, ToqanError
 from tests.conftest import Recorder, mcp_result
 
@@ -19,17 +19,6 @@ def test_spec_has_two_columns_and_judge(cfg):
     for col in (v1, v2):
         assert col["input"] == "{{question}}"
         assert col["instructions"].endswith("Trechos da central de ajuda:\n{{snippets}}")
-
-
-def test_summarize_pass_rate():
-    rows = [{"bot_v1": 5, "bot_v2": 5}, {"bot_v1": 3, "bot_v2": 4}, {"bot_v1": 4, "bot_v2": 5}]
-    out = summarize(rows)
-    assert out["bot_v1"] == pytest.approx(0.67, abs=0.01)
-    assert out["bot_v2"] == 1.0
-
-
-def test_summarize_ignores_missing_scores():
-    assert summarize([{"bot_v1": 5, "bot_v2": None}, {"bot_v1": 2}]) == {"bot_v1": 0.5, "bot_v2": None}
 
 
 def test_run_experiment_polls_until_done(cfg):

@@ -36,6 +36,15 @@ class Recorder:
         return [json.loads(r.content) if r.content else {} for r in self.requests]
 
 
+def kb_result(request: httpx.Request) -> httpx.Response | None:
+    """Answers the two knowledge base calls; None for any other request."""
+    if request.url.path.endswith("/v2/knowledge"):
+        return httpx.Response(200, json={"data": [{"_id": "kb1", "key": "demo-central-de-ajuda"}]})
+    if request.url.path.endswith("/v2/knowledge/kb1/search"):
+        return httpx.Response(200, json={"matches": [{"id": "c1", "text": "Reembolso\nPeça em até 7 dias."}]})
+    return None
+
+
 def mcp_result(payload) -> httpx.Response:
     """JSON-RPC response as the Toqan MCP server returns it."""
     return httpx.Response(
