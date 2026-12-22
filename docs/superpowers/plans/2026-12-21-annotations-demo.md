@@ -1,5 +1,7 @@
 # Sympla Annotations Demo Implementation Plan
 
+> **Documento histórico (21/12/2026).** Mostra o plano original; várias coisas mudaram depois. O estado atual está no [README](../../../README.md) e em [api-notes](../../api-notes.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A demo repo, in PT-BR, of Toqan's human-feedback loop on a support bot: a support chat page plus numbered scripts that show judge → automation → queue → annotations → dataset → experiment.

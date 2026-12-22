@@ -16,18 +16,20 @@ Tudo roda no projeto **Sympla - Stage**. Nada toca `qualidade-ia-resposta`, o da
 
 ### Visão geral: o ciclo de qualidade
 
-Seis conceitos do Toqan, cada um respondendo a uma pergunta:
+Seis conceitos do Toqan, cada um respondendo a uma pergunta (para acompanhar tudo depois, há também um
+[monitor](#depois-da-aula-o-monitor-demo-ciclo-de-qualidade)):
 
 | Conceito | Pergunta que responde | Nesta demo |
 |---|---|---|
 | **Trace** | O que o bot respondeu, para quem, com qual prompt? | uma conversa = um trace, marcado com `metadata.demo_run` |
-| **Avaliador (juiz)** | Essa resposta está boa? | `demo-judge-atendimento`, nota 1–5 (≥ 4 = aprovada) |
+| **Avaliador (juiz)** | Essa resposta está boa? | `demo-judge-atendimento`, nota 1–5 (≥ 4 = aprovada); o agente usa o `demo-judge-atendimento-kb` |
 | **Fila de anotação** | Quais respostas um humano precisa revisar? | `demo-qualidade-atendimento`, recebe as reprovadas |
 | **Anotação** | O que o humano achou, e qual seria a resposta certa? | qualidade, problemas, resposta ideal |
 | **Dataset** | Quais casos usamos para medir o bot? | `demo-atendimento-golden`: golden + respostas ideais |
-| **Experimento** | A versão nova do prompt é melhor? | `demo-bot-v1-vs-v2`: v1 × v2 no dataset, mesmo juiz |
+| **Experimento** | A versão nova é melhor? | `demo-bot-v1-vs-v2` (dois prompts) e `demo-codigo-vs-agente` (nosso código × agente) |
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 600}}}%%
 flowchart LR
     C([Cliente]) -->|pergunta| B[Bot de atendimento]
     B -->|resposta| C
@@ -94,18 +96,20 @@ A busca roda antes do bot, então a pergunta chega ao modelo de embedding antes 
 ### Onde fica cada coisa
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 600}}}%%
 flowchart TB
-    subgraph local["Seu computador · este repositório"]
+    subgraph local["Este repositório"]
         direction LR
         P["app/<br/>página de atendimento"] --> DM["demo/<br/>código compartilhado"]
         SC["scripts/00–05<br/>roteiro da chamada"] --> DM
         DM --- DATA["data/ e prompts/<br/>central de ajuda · perguntas<br/>golden · prompt v1 e v2"]
         DM --- RUNS["runs/<br/>registro de cada execução<br/>snapshots do plano B"]
     end
-    subgraph toqan["Toqan · workspace sympla · projeto Sympla - Stage"]
+    subgraph toqan["Toqan · Sympla - Stage"]
         direction LR
-        REST["Router: modelo + traces<br/>Avaliador demo-judge-atendimento<br/>Fila demo-qualidade-atendimento<br/>Knowledge base demo-central-de-ajuda<br/>Definições de anotação demo-*"]
-        MCP["Dataset demo-atendimento-golden<br/>Experimento demo-bot-v1-vs-v2"]
+        REST["Router: modelo + traces<br/>Agente demo-atendimento-kb<br/>Avaliador demo-judge-atendimento<br/>Fila demo-qualidade-atendimento<br/>Knowledge base demo-central-de-ajuda<br/>Definições de anotação demo-*"]
+        MCP["Dataset demo-atendimento-golden<br/>Notas gravadas nos traces"]
+        UI["Para abrir na UI:<br/>Experimentos demo-bot-v1-vs-v2 e demo-codigo-vs-agente<br/>Automação demo-reprovadas-kb-para-revisao<br/>Monitor demo-ciclo-de-qualidade"]
     end
     local -->|API REST| REST
     local -->|MCP por HTTP| MCP
@@ -115,11 +119,11 @@ flowchart TB
 |---|---|---|
 | Configuração | `demo/config.py` | lê o `.env` (chave, região, workspace, prefixo `demo-`) |
 | Cliente Toqan | `demo/toqan.py` | chamadas REST e MCP, mensagens de erro em português |
-| Bot | `demo/bot.py` | busca trechos na knowledge base e chama a Responses API |
-| Juiz | `demo/judge.py` | roda o avaliador no trace e manda reprovadas para a fila |
+| Bot | `demo/bot.py` | busca trechos na knowledge base e chama a Responses API, ou chama o agente |
+| Juiz | `demo/judge.py` | roda o avaliador no trace e manda reprovadas para a fila; com o agente, só lê a nota e a fila |
 | Anotações | `demo/annotations.py` | valida e envia anotações humanas (com retry) |
 | Dataset | `demo/datasets.py` | junta golden + respostas ideais e sincroniza o dataset |
-| Experimento | `demo/experiments.py` | monta e roda v1 × v2, calcula a taxa de aprovação |
+| Experimento | `demo/experiments.py` | monta e roda v1 × v2 (a API recusava em 22/12/2026) |
 | Verificação | `demo/checks.py` | confere o que precisa existir no Toqan antes da chamada |
 
 Dataset e experimento usam o **servidor MCP do Toqan por HTTP** (mesma chave), porque não têm
@@ -138,7 +142,7 @@ API REST pública; o resto usa REST.
 
 Já existem, criados por API: juiz `demo-judge-atendimento`, fila `demo-qualidade-atendimento`,
 dataset `demo-atendimento-golden`, knowledge base `demo-central-de-ajuda`, agente
-`demo-atendimento-kb` e o juiz dele, `demo-judge-atendimento-kb`. Criados na UI: a automação
+`demo-atendimento-kb`, o juiz dele, `demo-judge-atendimento-kb`, e o monitor `demo-ciclo-de-qualidade`. Criados na UI: a automação
 `demo-reprovadas-kb-para-revisao` e os dois experimentos. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
 
 1. **Definições de anotação** (Sympla - Stage › Annotations):
@@ -243,13 +247,16 @@ Ao ler (ou ao montar o de vocês):
 
 | # | O que rodar | O que mostrar |
 |---|---|---|
-| 1 | Página: 2–3 perguntas (uma fora da base, ex. estacionamento) | o ciclo ao lado avança a cada etapa; link do trace; reprovada entra na fila e abre a revisão |
+| 1 | Página, com "Nosso código": 2–3 perguntas (uma fora da base, ex. estacionamento) | o ciclo ao lado avança a cada etapa; link do trace; reprovada entra na fila e abre a revisão |
 | 2 | `uv run scripts/01_traffic.py` | 10 perguntas viram 10 traces, cada uma julgada; reprovadas vão para a fila |
 | 3 | `uv run scripts/02_judge_results.py` | nota, aprovada?, explicação; quais traces estão na fila |
 | 4 | UI: abrir a fila, anotar 3–4 itens, "Add to dataset" | o fluxo humano |
 | 5 | `uv run scripts/03_annotate_api.py` | o mesmo pela API ("ferramenta da própria Sympla"), com o corpo de cada request |
 | 6 | `uv run scripts/04_dataset.py` | golden + respostas ideais da revisão viram o dataset |
 | 7 | UI: Experiments › `demo-bot-v1-vs-v2`, já pronto | v1 × v2 no dataset, mesmo juiz; na aba Review, uma pessoa confere o juiz |
+| 8 | Página, com "Agente demo-atendimento-kb": repita uma pergunta do passo 1 | mesmo ciclo, mas "Feito por" e "Quem faz" mudam: o Toqan busca, julga e põe na fila |
+| 9 | UI: Experiments › `demo-codigo-vs-agente`, já pronto | nosso código × agente nos mesmos casos; linhas 10 e 13 |
+| 10 | UI: Monitors › `demo-ciclo-de-qualidade` | como acompanhar depois da aula, e por que "pass rate" engana |
 
 **Sobre o passo 7.** Em 22/12/2026 a API do Toqan recusava criar qualquer experimento (`Unavailable`), então ele foi montado na UI.
 Não rode o `05` ao vivo sem testar antes.
