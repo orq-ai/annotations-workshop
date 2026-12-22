@@ -1,5 +1,7 @@
 # Sympla annotations & experiments demo — design
 
+> **Documento histórico (21/12/2026).** Mostra o plano original; várias coisas mudaram depois. O estado atual está no [README](../../../README.md) e em [api-notes](../../api-notes.md).
+
 Date: 2026-12-21
 Owner: Arian (orq.ai / Toqan)
 Audience: Felipe Corrêa (Sympla) and his team, live call next week

@@ -111,9 +111,9 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
   2 of them, 3 and 4 in 1; asking for 5 and keeping the best 3 missed none (same result in 3 tries). `search_kb` does that.
 - Evaluator prompts can read tool results: `{{output.tools_called}}` and `{{input.retrievals}}`. The judge copy that uses both
   (`demo-judge-atendimento-kb`, `01MAEQG5BKMG84TDKR7GKDHT17`) scores the KB agent correctly; not known which of the two carries the texts.
-- An agent that queries the knowledge base through its tools returns the texts in the tool result, not in the instructions. The judge reads
+- An agent that queries the knowledge base through its tools returns the texts in the tool result, not in the instructions. The first judge reads
   only `{{input.system_instructions}}`, so it scored correct answers 2–3 as invented. Searching first and passing the texts in the
-  instructions scored 5.
+  instructions scored 5; so does the second judge (previous item).
 - Experiments: MCP `create_experiment` and `list_experiment_runs` answered `Unavailable` for every request (even an empty experiment);
   the UI works. `create_experiment` has no field for annotation definitions: add them in the UI (they work on a finished run too).
 - Experiments: `demo-bot-v1-vs-v2` `01MAEPVE8HBPXCZA7NZX11TA1F`, `demo-codigo-vs-agente` `01MAES2YTPC036EDQZHKKARZKJ`
