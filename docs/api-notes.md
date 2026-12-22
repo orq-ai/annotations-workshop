@@ -46,7 +46,8 @@ The EU base returns `401 API key is not valid for this workspace`.
 - Definitions `demo-qualidade`, `demo-problemas`, `demo-resposta-ideal` **must be created in
   the UI** (no API / MCP tool). Until then: `404 The human review with key "demo-qualidade"
   for project … was not found.`
-- Read-back of human annotations: pending UI definitions (check in Task 5 live step).
+- Read-back of human annotations (MCP `list_traces`): `evaluation_type: "human_review"`, `human_review_id`, `output_schema`;
+  **the definition key is not returned**. Text comes in `value`, categorical answers in `values`.
 
 ## 5. Evaluators, datasets, experiments (no REST; all via MCP tools)
 
@@ -75,7 +76,10 @@ Attaching `demo-judge-atendimento` this way runs it **only on requests that ask 
 |---|---|
 | Judge `demo-judge-atendimento` (model `openai/gpt-5.6-luna`, number 1–5) | `01MAD0P4720HYTE45J3DBSN0E5` |
 | Queue `demo-qualidade-atendimento` (Stage) | `01MAD0RECBVKFY2EXSH30BDA6X` |
-| Automation `demo-reprovadas-para-revisao` | **UI to-do** (filter `demo-judge-atendimento` score < 4 → add to queue, sampling 100) |
+| Automation `demo-reprovadas-para-revisao` | created in the UI 2026-12-22 (filter `demo-judge-atendimento` score < 4 → add to queue, sampling 100) |
+| Knowledge base `demo-central-de-ajuda` | `01MAENXX49EW1K2ZKKW3N3NANF` |
+| Agent `demo-atendimento` | `01MAEN7S9918HQCZQARMDD5ZD1` |
+| Agent `demo-atendimento-kb` | `01MAENYFDM7XQFD30R2QGETG6B` |
 | Annotation definitions | created in the UI 2026-12-22; queues show every definition of the project |
 
 Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
@@ -93,3 +97,17 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 - `POST /v3/evaluators/{id}/invoke` also exists (standalone, no trace).
 - Queue items via API: `POST /v2/annotation-queues/{id}/items {"items":[{trace_id, span_id}]}` → item has `trace_id`, `span_id`.
 - **Ruling:** judge via `evaluate` + queue via API; judge corrections dropped (no evaluation on the trace to anchor them).
+  Holds for direct model calls only; agents differ, see §9.
+
+## 9. Managed agents and knowledge base (2026-12-22)
+
+- Agents: MCP `create_agent` / `update_agent`; call with `model: "agent/<key>"` on `/v3/router/responses`, `variables` fill `{{…}}`.
+- Evaluators in the agent's settings run on every answer and **are stored on the trace**, so the "score < 4 → queue" automation
+  fires (score and queue item seen within 15 s) and `parent_annotation_id` corrections work.
+- A new agent got `google_search` and `web_scraper` by default; remove them with `update_agent`.
+- Knowledge base over REST: `POST /v2/knowledge`, `/{id}/datasources`, `/{id}/datasources/{ds}/chunks` (JSON array),
+  `/{id}/search`. Needs an embedding model enabled in the workspace, otherwise 403.
+- An agent that queries the knowledge base through its tools returns the texts in the tool result, not in the instructions. The judge reads
+  only `{{input.system_instructions}}`, so it scored correct answers 2–3 as invented. Searching first and passing the texts in the
+  instructions scored 5.
+- `GET /v2/annotation-queues/{id}/items` returns 10 items by default; `limit=50` works.

@@ -76,8 +76,8 @@
   .several .current .bot { border-color: var(--acc); }
   .a { white-space: pre-wrap; max-width: 68ch; overflow-wrap: anywhere; }
   dl { margin: 16px 0; border-top: 1px solid var(--line); }
-  dl div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  dt { color: var(--mute); } dd { margin: 0; overflow-wrap: anywhere; }
+  dl div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--mute); } dd { margin: 0; overflow-wrap: anywhere; } dd p { margin: 8px 0 0; } dd summary { width: auto; }
   .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
 
   /* review */
@@ -348,9 +348,18 @@ function select(m) {
 
 const row = (term, ...value) => make("div", {}, make("dt", { textContent: term }), make("dd", {}, ...value));
 
+// What the bot received to answer with; the judge checks the answer against the same texts.
+function baseUsed(snippets) {
+  if (!snippets.length) return make("span", { textContent: "Nenhum texto encontrado na knowledge base." });
+  return make("details", {}, make("summary", { textContent: snippets.map((s) => s.title).join(" · ") }),
+    ...snippets.map((s) => make("p", {}, make("b", { textContent: s.title + ": " }), s.text)),
+    make("p", { className: "tech", textContent: "Encontrados na knowledge base do Toqan (textos de exemplo desta demo). O juiz confere a resposta com estes mesmos textos." }));
+}
+
 // Redraw one answer from its state; the loop follows if it is the selected one.
 function update(m) {
   const el = m.el, j = m.judge, rows = [];
+  if (m.answer && !m.blocked) rows.push(row("Base usada", (m.base ??= baseUsed(m.snippets))));
   if (m.trace_id) rows.push(row("Trace", ...(m.toqan_url ? [link(m.toqan_url, "abrir no Toqan"), " "] : []), make("code", { textContent: m.trace_id })));
   if (m.blocked) rows.push(row("Bloqueio", "Barrada pela política de dados, o bot não respondeu."));
   else if (m.trace_id) {

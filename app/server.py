@@ -114,7 +114,8 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
         if a.trace_id and a.span_id and not a.blocked:
             judging[a.trace_id] = pool.submit(judge_and_route, api, a.trace_id, a.span_id, judge_id(), queue_id())
         return {"question": a.question, "answer": a.answer, "trace_id": a.trace_id, "span_id": a.span_id,
-                "blocked": a.blocked, "toqan_url": url}
+                "blocked": a.blocked, "toqan_url": url,
+                "snippets": [{"title": s.title, "text": s.text} for s in a.snippets]}
 
     @app.get("/api/judge/{trace_id}")
     def judge(trace_id: str):

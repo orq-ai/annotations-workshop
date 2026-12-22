@@ -18,13 +18,6 @@ def standard(key: str, value) -> dict:
     return {"key": key, "value": value}
 
 
-def correction(parent_annotation_id: str, value, explanation: str | None = None) -> dict:
-    entry = {"parent_annotation_id": parent_annotation_id, "value": value}
-    if explanation is not None:
-        entry["explanation"] = explanation
-    return entry
-
-
 def build_body(entries: list[dict], identity_id: str | None = None) -> dict:
     if not 1 <= len(entries) <= MAX_ENTRIES:
         raise ValueError(f"mande de 1 a {MAX_ENTRIES} anotações por vez (recebi {len(entries)})")

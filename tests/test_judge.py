@@ -38,7 +38,7 @@ def test_find_evaluations_parses_search(cfg):
     evs = find_evaluations(api_for(rec, cfg), "t1")
     assert [e.id for e in evs] == ["4249ceee83212901", "6cbf4efcdbaf7152"]
     j = evs[1]
-    assert (j.evaluator_id, j.value, j.passed, j.annotator_kind) == (JUDGE, 5, True, "llm")
+    assert (j.value, j.passed) == (5, True)
     assert j.explanation == "A resposta está correta."
     args = rec.json_bodies()[0]["params"]
     assert args["name"] == "list_traces" and args["arguments"]["trace_id"] == "t1"
@@ -49,8 +49,8 @@ def test_find_evaluations_empty_when_trace_not_indexed(cfg):
     assert find_evaluations(api_for(rec, cfg), "t1") == []
 
 
-def ev(id, evaluator_id=JUDGE, value=5, passed_=None):
-    return Evaluation(id, evaluator_id, value, passed_, None, "llm")
+def ev(id, value=5, passed_=None):
+    return Evaluation(id, value, passed_, None)
 
 
 

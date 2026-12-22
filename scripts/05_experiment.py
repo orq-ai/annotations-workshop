@@ -1,10 +1,8 @@
 """Passo 5 — experimento: prompt v1 vs v2 no dataset de referência, julgados pelo mesmo juiz.
 
 uv run scripts/05_experiment.py              # cria e roda demo-bot-v1-vs-v2 (até 10 min)
-uv run scripts/05_experiment.py --snapshot   # plano B: tabela e taxa de aprovação guardadas
 """
 
-import argparse
 import json
 import sys
 from pathlib import Path
@@ -12,12 +10,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rich.console import Console
-from rich.table import Table
 
 from demo.checks import judge_key
 from demo.config import Config
-from demo.experiments import VARIANTS, experiment_spec, run_experiment, summarize
-from demo.runs import RUNS, load_snapshot
+from demo.experiments import experiment_spec, run_experiment
+from demo.runs import RUNS
 from demo.toqan import ToqanAPI, ToqanError, run_cli
 
 UI_STEPS = """Não deu para criar pela API ({err}). Pela UI (Sympla - Stage):
@@ -27,25 +24,7 @@ UI_STEPS = """Não deu para criar pela API ({err}). Pela UI (Sympla - Stage):
   4. Evaluator: {judge} · Run"""
 
 
-def show(rows: list[dict]) -> None:
-    t = Table(title="experimento v1 vs v2")
-    for col in ("pergunta", *VARIANTS):
-        t.add_column(col)
-    for r in rows:
-        t.add_row(r["question"][:50], *(str(r.get(v) if r.get(v) is not None else "—") for v in VARIANTS))
-    c = Console()
-    c.print(t)
-    for v, rate in summarize(rows).items():
-        c.print(f"{v}: {'—' if rate is None else f'{rate:.0%}'} aprovadas (nota ≥ 4)")
-
-
 def main() -> None:
-    p = argparse.ArgumentParser()
-    p.add_argument("--snapshot", action="store_true")
-    args = p.parse_args()
-    if args.snapshot:
-        return show(load_snapshot("experiment")["rows"])
-
     cfg = Config.load()
     api = ToqanAPI(cfg)
     name = cfg.name("atendimento-golden")

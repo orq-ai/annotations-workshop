@@ -58,7 +58,7 @@ sequenceDiagram
     participant Q as Fila de revisão
 
     U->>S: pergunta
-    S->>S: busca 2 trechos da central de ajuda (data/kb.jsonl)
+    S->>S: busca 2 trechos na knowledge base do Toqan
     S->>R: POST /v3/router/responses<br/>instructions = prompt + trechos · metadata.demo = true
     R-->>S: resposta + x-toqan-trace-id / span-id
     S-->>U: resposta, trace, link "abrir no Toqan"
@@ -74,9 +74,22 @@ sequenceDiagram
     S-->>U: "nota 3 · reprovada → fila de revisão" + porquê
 ```
 
-Por que o juiz roda "por fora": na Responses API o Toqan ainda não aplica avaliadores por request,
-e a automação "Apply Evaluator" está *coming soon*. Detalhes em
-[Como o juiz roda](#como-o-juiz-roda-e-por-que-não-há-automação).
+O juiz roda "por fora" porque, numa chamada direta ao modelo, a Responses API não aplica avaliadores. Existe outro caminho, com um
+agente do Toqan: veja [Dois jeitos de montar o ciclo](#dois-jeitos-de-montar-o-ciclo).
+
+### De onde vem o "certo"
+
+São 12 textos curtos, **escritos para a demo** (não são a política oficial da Sympla). Eles ficam na knowledge base
+`demo-central-de-ajuda` do Toqan. Para cada pergunta, o código busca nela os 2 textos mais próximos, põe no prompt do bot, e a
+página os mostra em "Base usada". A busca sempre traz 2, mesmo quando nenhum responde à pergunta; aí o certo é o bot dizer que não sabe.
+
+O juiz confere a resposta com os mesmos textos; no experimento, também com a resposta esperada do dataset. Ele mede se a
+resposta é fiel aos textos, não se eles estão certos nem se a busca trouxe os melhores. Isso quem vê é a pessoa que revisa.
+
+`scripts/00_check.py` cria a knowledge base a partir de `data/kb.jsonl` se ela faltar (precisa do embedding
+`openai/text-embedding-3-small` habilitado no workspace). Depois disso, vale o que está no Toqan: mudar o arquivo não muda a base.
+
+A busca roda antes do bot, então a pergunta chega ao modelo de embedding antes de passar pelo guardrail de dados pessoais.
 
 ### Onde fica cada coisa
 
@@ -91,7 +104,7 @@ flowchart TB
     end
     subgraph toqan["Toqan · workspace sympla · projeto Sympla - Stage"]
         direction LR
-        REST["Router: modelo + traces<br/>Avaliador demo-judge-atendimento<br/>Fila demo-qualidade-atendimento<br/>Definições de anotação demo-*"]
+        REST["Router: modelo + traces<br/>Avaliador demo-judge-atendimento<br/>Fila demo-qualidade-atendimento<br/>Knowledge base demo-central-de-ajuda<br/>Definições de anotação demo-*"]
         MCP["Dataset demo-atendimento-golden<br/>Experimento demo-bot-v1-vs-v2"]
     end
     local -->|API REST| REST
@@ -102,7 +115,7 @@ flowchart TB
 |---|---|---|
 | Configuração | `demo/config.py` | lê o `.env` (chave, região, workspace, prefixo `demo-`) |
 | Cliente Toqan | `demo/toqan.py` | chamadas REST e MCP, mensagens de erro em português |
-| Bot | `demo/bot.py` | busca trechos na central de ajuda e chama a Responses API |
+| Bot | `demo/bot.py` | busca trechos na knowledge base e chama a Responses API |
 | Juiz | `demo/judge.py` | roda o avaliador no trace e manda reprovadas para a fila |
 | Anotações | `demo/annotations.py` | valida e envia anotações humanas (com retry) |
 | Dataset | `demo/datasets.py` | junta golden + respostas ideais e sincroniza o dataset |
@@ -124,7 +137,8 @@ API REST pública; o resto usa REST.
 ## Primeira configuração (uma vez, na UI)
 
 Já existem, criados por API: juiz `demo-judge-atendimento`, fila `demo-qualidade-atendimento`,
-dataset `demo-atendimento-golden`. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
+dataset `demo-atendimento-golden`, knowledge base `demo-central-de-ajuda` e os agentes `demo-atendimento` e `demo-atendimento-kb`.
+A automação `demo-reprovadas-para-revisao` foi criada na UI. As definições de anotação só a UI cria (feito em 22/12/2026; em outro projeto, repita):
 
 1. **Definições de anotação** (Sympla - Stage › Annotations):
    - `demo-qualidade`: categórica, uma opção: `correta`, `parcial`, `errada`
@@ -140,17 +154,47 @@ uv run scripts/00_check.py
 
 Tudo ✔.
 
-### Como o juiz roda (e por que não há automação)
+## Dois jeitos de montar o ciclo
 
-O bot usa a **Responses API** (`POST /v3/router/responses`). Nela, o `guardrails` por request é
-aceito mas ignorado, e a ação de automação "Apply Evaluator" ainda está *coming soon*. Então o
-nosso código roda o juiz logo depois de cada resposta
-(`POST /v3/traces/{trace}/spans/{span}/evaluate`, com retry enquanto o span é indexado, 5–20 s)
-e, se a nota for < 4, coloca o trace na fila pela API (`POST /v2/annotation-queues/{id}/items`).
+A pergunta é: quem faz o trabalho, o seu código ou o Toqan? A página e os scripts usam o primeiro jeito. O segundo está montado no
+Toqan para comparar.
 
-Consequência: a nota aparece nos scripts e na página, mas **não fica gravada no trace** no Toqan,
-e por isso não há "corrigir o juiz" (a correção precisa da avaliação no trace). Quando "Apply
-Evaluator" sair, troca-se isso por uma automação "metadata.demo = true → Apply Evaluator".
+| | Nosso código | Agente + automação |
+|---|---|---|
+| Quem chama o modelo | `demo/bot.py`, `POST /v3/router/responses` | o mesmo endpoint, com `model: "agent/demo-atendimento"` |
+| Quem roda o juiz | `demo/judge.py`, depois de cada resposta | o agente, em 100% das respostas |
+| Quem põe na fila se nota < 4 | `demo/judge.py`, pela API | a automação `demo-reprovadas-para-revisao` |
+| Nota gravada no trace | não | sim |
+| Corrigir a nota do juiz | não dá: a correção precisa da nota no trace | dá |
+| Bom para | ver e controlar cada passo | ter menos código para manter |
+
+**Nosso código.** Numa chamada direta ao modelo, a Responses API aceita `guardrails` no request mas ignora, e a ação de automação
+"Apply Evaluator" ainda está *coming soon*. Então o código chama `POST /v3/traces/{trace}/spans/{span}/evaluate` (com retry enquanto o
+span é indexado, 5–20 s) e, se a nota for < 4, `POST /v2/annotation-queues/{id}/items`. Como essa nota não fica no trace, ela não
+aciona a automação, e a resposta não entra na fila duas vezes.
+
+**Agente + automação.** O agente `demo-atendimento` tem o prompt v1 e recebe os textos de ajuda na variável `snippets`:
+
+```json
+{
+  "model": "agent/demo-atendimento",
+  "input": "Como peço reembolso do meu ingresso?",
+  "variables": {"snippets": "[Reembolso]\nVocê pode pedir reembolso em até 7 dias..."},
+  "metadata": {"demo": "true"}
+}
+```
+
+Para corrigir a nota do juiz, mande para o endpoint de anotação (o mesmo do script 03) o `id` da avaliação:
+`{"annotations": [{"parent_annotation_id": "<id>", "value": 3, "explanation": "..."}]}`.
+
+Um agente novo pode vir com busca na web ligada. Desligue, senão ele responde com textos de fora da base.
+
+### Quando o juiz erra: `demo-atendimento-kb`
+
+Este outro agente consulta a knowledge base sozinho, por ferramenta. No teste, respondeu certo sobre reembolso e levou nota 3 e 2.
+O juiz lê os textos de ajuda nas instruções, não no resultado da ferramenta; sem vê-los, concluiu que o bot inventou.
+
+Ele fica como exemplo de que uma pessoa também precisa conferir o juiz. Não o use como modelo sem antes adaptar o prompt do juiz.
 
 ## Roteiro da chamada
 
@@ -169,12 +213,12 @@ Evaluator" sair, troca-se isso por uma automação "metadata.demo = true → App
 | 6 | `uv run scripts/04_dataset.py` | golden + respostas ideais da revisão viram o dataset |
 | 7 | `uv run scripts/05_experiment.py` | v1 × v2 no dataset, mesmo juiz; taxa de aprovação na UI |
 
-**Plano B (rede ou Toqan instável):** os passos 3, 4 e 7 aceitam `--snapshot` e mostram o
+**Plano B (rede ou Toqan instável):** os passos 3 e 6 aceitam `--snapshot` e mostram o
 resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 
 ## O que cada script mostra
 
-- `00_check.py`: fila, juiz, definições de anotação; `--reset` esvazia a fila.
+- `00_check.py`: fila, juiz, knowledge base, definições de anotação; `--reset` esvazia a fila.
 - `01_traffic.py`: `--limit N`, `--all` (25 perguntas), `--prompt v2`. Para cada pergunta: bot, juiz,
   fila se nota < 4. Grava `runs/<id>.jsonl` (com nota e explicação).
 - `02_judge_results.py`: mostra as notas do último run e quais traces estão na fila; nota ≥ 4 = aprovada.
@@ -193,8 +237,8 @@ resultado do ensaio sem rede. Gere no ensaio com `--save-snapshot`.
 A fila real de vocês já existe, com a automação "Atendimento ao cliente"
 (`metadata.usecase is support-chat` → `revisao-qualidade`): só entra trace com esse metadata, e só
 tráfego novo (sem backfill). Para filtrar pela nota de um juiz, o juiz precisa gravar a nota no trace,
-o que hoje só acontece via `guardrails` em Chat Completions (ou quando "Apply Evaluator" sair).
-Com a Responses API, use o mesmo padrão desta demo: `evaluate` + adicionar à fila pela API.
+o que hoje acontece com um agente que tem o juiz ligado, ou via `guardrails` em Chat Completions.
+Os dois padrões estão em [Dois jeitos de montar o ciclo](#dois-jeitos-de-montar-o-ciclo).
 
 ## Limpeza
 
@@ -202,7 +246,7 @@ Com a Responses API, use o mesmo padrão desta demo: `evaluate` + adicionar à f
 uv run scripts/00_check.py --reset
 ```
 
-Esvazia a fila da demo. Juiz, fila, dataset e experimento ficam (todos com prefixo `demo-`).
+Esvazia a fila da demo. Juiz, fila, dataset, experimento, knowledge base, agentes e automação ficam (todos com prefixo `demo-`).
 
 ## Testes
 

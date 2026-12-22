@@ -5,10 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from demo.bot import KB_NAME, find_kb, load_kb
 from demo.config import Config
 from demo.toqan import ToqanAPI, ToqanError
 
 ANNOTATION_KEYS = ("qualidade", "problemas", "resposta-ideal")
+EMBEDDING = "openai/text-embedding-3-small"  # must be enabled in the workspace
 QUEUE_DESCRIPTION = "Respostas reprovadas pelo juiz de atendimento (demo)"
 
 
@@ -56,6 +58,16 @@ def _definition_exists(api: ToqanAPI, span: tuple[str, str], key: str) -> bool:
     return True
 
 
+def create_kb(api: ToqanAPI, cfg: Config) -> dict:
+    name = cfg.name(KB_NAME)
+    kb = api.post("/v2/knowledge", {"type": "internal", "key": name, "path": "Sympla - Stage", "embedding_model": EMBEDDING,
+                                    "description": "Demo: textos da central de ajuda, escritos para a demo"})
+    ds = api.post(f"/v2/knowledge/{kb['_id']}/datasources", {"display_name": name})
+    chunks = [{"text": f"{s.title}\n{s.text}"} for s in load_kb()]
+    api.post(f"/v2/knowledge/{kb['_id']}/datasources/{ds['_id']}/chunks", chunks)
+    return kb
+
+
 def check(api: ToqanAPI, cfg: Config) -> list[CheckItem]:
     try:
         existing = api.find_queue(queue_name(cfg))
@@ -79,6 +91,14 @@ def check(api: ToqanAPI, cfg: Config) -> list[CheckItem]:
         items.append(
             CheckItem("juiz", False, f"Crie o juiz {judge_key(cfg)} com prompts/judge.txt (UI: Evaluators > Create)")
         )
+
+    kb_name = cfg.name(KB_NAME)
+    try:
+        kb = find_kb(api, cfg)
+        detail = f"{kb_name} ({kb['_id']})" if kb else f"{kb_name} criada ({create_kb(api, cfg)['_id']})"
+        items.append(CheckItem("knowledge base", True, detail))
+    except ToqanError as e:
+        items.append(CheckItem("knowledge base", False, f"{kb_name}: {e.hint or e.body[:200]}"))
 
     span = _probe_span(api)
     for suffix in ANNOTATION_KEYS:

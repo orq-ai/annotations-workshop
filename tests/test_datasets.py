@@ -2,7 +2,7 @@ import json
 
 from demo.datasets import golden_rows, sync_dataset
 from demo.toqan import ToqanAPI
-from tests.conftest import Recorder, mcp_result
+from tests.conftest import Recorder, kb_result, mcp_result
 
 
 def write_jsonl(path, rows):
@@ -59,8 +59,12 @@ def test_falls_back_to_local_logs(tmp_path, cfg):
 
 def test_reads_human_annotation_from_toqan(tmp_path, cfg):
     golden, _ = setup_files(tmp_path)
-    human = {"id": "h1", "evaluator_id": "", "key": "demo-resposta-ideal", "value": "Da Toqan.", "annotator": {"kind": "human"}}
-    rec = Recorder(lambda r: mcp_result({"items": [{"attributes": {"orq": {"evaluations": [human]}}}]}))
+    # shapes copied from a real trace (2026-12-22): no key, only human_review_id
+    base = {"evaluation_type": "human_review", "annotator": {"kind": "human"}}
+    quality = {**base, "id": "h0", "human_review_id": "r0", "output_schema": "categorical", "type": "string_array", "values": ["parcial"]}
+    human = {**base, "id": "h1", "human_review_id": "r1", "output_schema": "string", "type": "string", "value": "Da Toqan."}
+    fix = {**base, "id": "h2", "parent_annotation_id": "j1", "output_schema": "string", "type": "string", "value": "correção do juiz"}
+    rec = Recorder(lambda r: mcp_result({"items": [{"attributes": {"orq": {"evaluations": [quality, human, fix]}}}]}))
     rows = golden_rows(golden, [], api=ToqanAPI(cfg, client=rec.client()), run_files=[tmp_path / "20261221-1.jsonl"])
     refund = next(r for r in rows if "reembolso" in r["question"].lower())
     assert (refund["expected_output"], refund["source"]) == ("Da Toqan.", "revisão")
@@ -81,6 +85,8 @@ def dataset_handler(existing):
     state = {"datasets": list(existing), "created": [], "deleted": []}
 
     def handle(request):
+        if found := kb_result(request):
+            return found
         params = json.loads(request.content)["params"]
         name, args = params["name"], params["arguments"]
         if name == "search_entities":
@@ -109,7 +115,7 @@ def test_sync_creates_dataset_once(cfg):
     rows = [{"question": "Quanto tempo tenho para pedir reembolso?", "expected_output": "7 dias.", "source": "golden"}]
     assert sync_dataset(api, cfg, rows) == 1
     assert sync_dataset(api, cfg, rows) == 1
-    names = [json.loads(r.content)["params"]["name"] for r in rec.requests]
+    names = [json.loads(r.content)["params"]["name"] for r in rec.requests if r.url.path.endswith("/mcp")]
     assert names.count("create_dataset") == 1
     assert state["datasets"][0]["display_name"] == "demo-atendimento-golden"
     dp = state["created"][-1]

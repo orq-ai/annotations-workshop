@@ -11,8 +11,9 @@ REVIEW_PRESENT = (200, {})
 PROBE = {"trace_id": "t-probe", "span_id": "s-probe"}
 
 
-def make_handler(queues=None, judge_found=True, review=REVIEW_MISSING, probe=PROBE):
+def make_handler(queues=None, judge_found=True, review=REVIEW_MISSING, probe=PROBE, kbs=()):
     queues = queues if queues is not None else []
+    kbs = list(kbs)
 
     def handler(r: httpx.Request):
         if r.url.path.endswith("/v2/mcp"):
@@ -25,6 +26,8 @@ def make_handler(queues=None, judge_found=True, review=REVIEW_MISSING, probe=PRO
             return httpx.Response(200, json={"data": [probe] if probe else []})
         if r.url.path.endswith("/annotation"):
             return httpx.Response(review[0], json=review[1])
+        if "/v2/knowledge" in r.url.path:
+            return httpx.Response(200, json={"data": kbs} if r.method == "GET" else {"_id": "new"})
         if r.method == "GET":
             return httpx.Response(200, json={"data": queues})
         if r.method == "POST":
@@ -50,6 +53,16 @@ def test_check_existing_queue_not_recreated(cfg):
     items = by_name(check(ToqanAPI(cfg, rec.client()), cfg))
     assert items["fila"].ok is True and "criada" not in items["fila"].detail
     assert not [r for r in rec.requests if r.method == "POST" and r.url.path.endswith("annotation-queues")]
+
+
+def test_check_creates_kb_only_if_missing(cfg):
+    rec = Recorder(make_handler())
+    assert "criada" in by_name(check(ToqanAPI(cfg, rec.client()), cfg))["knowledge base"].detail
+    chunks = next(json.loads(r.content) for r in rec.requests if r.url.path.endswith("/chunks"))
+    assert len(chunks) == 12 and all("\n" in c["text"] for c in chunks)
+    rec = Recorder(make_handler(kbs=[{"_id": "kb1", "key": "demo-central-de-ajuda"}]))
+    assert "criada" not in by_name(check(ToqanAPI(cfg, rec.client()), cfg))["knowledge base"].detail
+    assert not [r for r in rec.requests if r.method == "POST" and "/v2/knowledge" in r.url.path]
 
 
 def test_check_reports_missing_definitions(cfg):

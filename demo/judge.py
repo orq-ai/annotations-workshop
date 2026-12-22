@@ -17,12 +17,10 @@ PASS_SCORE = 4
 @dataclass
 class Evaluation:
     id: str
-    evaluator_id: str
     value: object
     passed: bool | None
     explanation: str | None
-    annotator_kind: str
-    key: str | None = None  # human annotations: definition key (field name unverified live)
+    free_text: bool = False  # human annotation of a text definition (Toqan returns human_review_id, never the key)
 
 
 def find_evaluations(api: ToqanAPI, trace_id: str) -> list[Evaluation]:
@@ -35,12 +33,10 @@ def find_evaluations(api: ToqanAPI, trace_id: str) -> list[Evaluation]:
     return [
         Evaluation(
             e["id"],
-            e.get("evaluator_id", ""),
             e.get("value"),
             e.get("passed"),
             e.get("explanation"),
-            (e.get("annotator") or {}).get("kind", ""),
-            e.get("key"),
+            e.get("evaluation_type") == "human_review" and e.get("output_schema") == "string" and "parent_annotation_id" not in e,
         )
         for e in raw
     ]
@@ -56,7 +52,7 @@ def passed(ev: Evaluation) -> bool:
 def evaluate(api: ToqanAPI, trace_id: str, span_id: str, judge_id: str,
              retries: int = 10, backoff_s: float = 2.0, sleep=time.sleep) -> Evaluation:
     """Run the judge on the bot's span. The score comes back here but is NOT stored on that trace
-    (Toqan /responses ignores per-request guardrails and automations can't apply evaluators yet)."""
+    (/responses ignores per-request guardrails on direct model calls; an agent with evaluators does store it, see README)."""
     # a fresh span takes 5–20 s to be ready: 404 "trace (span) not found" / "source span payload has expired",
     # 400 "trace has no supported execution to evaluate" — all transient, retried
     for attempt in range(retries + 1):
@@ -68,7 +64,7 @@ def evaluate(api: ToqanAPI, trace_id: str, span_id: str, judge_id: str,
             if not not_ready or attempt == retries:
                 raise ToqanError(e.status, e.body, e.hint or (NOT_INDEXED_HINT if not_ready else None)) from None
             sleep(backoff_s)
-    return Evaluation("", r.get("evaluator_id", judge_id), r.get("value"), r.get("passed"), r.get("explanation"), "llm")
+    return Evaluation("", r.get("value"), r.get("passed"), r.get("explanation"))
 
 
 def judge_and_route(api: ToqanAPI, trace_id: str, span_id: str, judge_id: str, queue_id: str | None):
