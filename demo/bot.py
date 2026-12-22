@@ -104,10 +104,12 @@ def ask(
     return _respond(http, cfg, body, snippets)
 
 
-def ask_agent(question: str, cfg: Config, run_id: str, source: str, client: httpx.Client | None = None) -> BotAnswer:
-    """Same endpoint, but the managed agent in Toqan has the prompt, searches the knowledge base and runs its own judge."""
+def ask_agent(question: str, cfg: Config, run_id: str, source: str, client: httpx.Client | None = None,
+              agent: str = AGENT_NAME) -> BotAnswer:
+    """Same endpoint, but the managed agent in Toqan has the prompt and searches the knowledge base.
+    `agent` can point at a deployment: "<agent>@<deployment key>"."""
     body = {
-        "model": "agent/" + cfg.name(AGENT_NAME),
+        "model": "agent/" + cfg.name(agent),
         "input": question,
         "metadata": {"demo": "true", "demo_run": run_id, "source": source},
     }

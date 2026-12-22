@@ -124,3 +124,13 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 - `genai.*` metrics don't take `metadata.*` or `eval_score` filters; `trace_count`, `duration_ms`, `cost.total` and `error_count` do. `eval_score` matches any
   evaluation on the trace, guardrails included. No metric covers annotations or queues.
 - `/evaluate` runs count in `genai.evaluator.*` even though the score is not stored on the trace.
+
+## 10. Agent Deployments (2026-12-22)
+
+- Call one with `model: "agent/<key>@<deployment key>"` on `/v3/router/responses`. Same trace headers; `metadata` is kept and Toqan adds
+  `agent_deployment_id` and `agent_deployment_run_id`.
+- `/v3/traces/{t}/spans/{s}/evaluate` works on the returned span (both demo judges scored it).
+- From the handoff, not rechecked here: `/v3/deployments` is not routed (HTML with status 200), a paused deployment answers
+  `409 deployment_paused`, and keys can't change after creation.
+- Agent `demo-triagem-suporte` `01MAFAY3Q0A1XGBV8RP2WEXXD1`; deployments `triagem-webhook` `01MAFAY3YRP80A8J2XMAF46J3Z` and
+  `triagem-diaria` `01MAFAY46K2X1QGVEZD36WEB69` (paused).
