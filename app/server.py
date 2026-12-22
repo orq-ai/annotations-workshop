@@ -95,6 +95,7 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
             "queue": cfg.ui_url("/annotation-queues"),
             "dataset": cfg.ui_url("/datasets"),
             "experiment": cfg.ui_url("/experiments"),
+            "monitor": cfg.ui_url("/traces/monitors"),
         } if cfg.workspace else None
         return {"links": links, "queue": queue_name(cfg), "dataset": cfg.name("atendimento-golden"),
                 "experiment": cfg.name("bot-v1-vs-v2"), "prefix": cfg.prefix, "run": session,
@@ -104,6 +105,12 @@ def make_app(cfg: Config | None = None, http: httpx.Client | None = None) -> Fas
     def examples():
         questions = {r["id"]: r["question"] for r in read_jsonl(Path("data/questions.jsonl"))}
         return [{"label": label, "question": questions[id_]} for id_, label in EXAMPLES.items()]
+
+    @app.get("/api/queue")
+    def queue():
+        """Queue size and how many items a person has reviewed (Toqan has no metric for either)."""
+        items = api.queue_items(q) if (q := queue_id()) else []
+        return {"items": len(items), "reviewed": sum(bool(i.get("used_human_review_ids")) for i in items)}
 
     @app.post("/api/ask")
     def ask_(q: AskIn):

@@ -136,6 +136,7 @@
   <ol id="loop"></ol>
   <p class="tech" id="nolinks" hidden>Para ver os links do Toqan, ponha <code>TOQAN_WORKSPACE=&lt;slug&gt;</code> no <code>.env</code>
     (o trecho depois de <code>/br/</code> na URL do Toqan).</p>
+  <p class="tech"><a id="monitorlink" target="_blank" rel="noopener" hidden>Abrir monitores</a> (demo-ciclo-de-qualidade)</p>
   <p class="tech"><a id="runlink" target="_blank" rel="noopener" hidden>Ver todos os traces desta página</a>
     Filtro: <code>metadata.demo_run</code> = <code id="run"></code></p>
 </aside>
@@ -194,6 +195,7 @@ const MODES = {
     flow: "Com o managed agent, o Toqan faz os passos 2 e 3 sozinho: o juiz está ligado ao agente e uma automação põe na fila." },
 };
 let CFG = {};
+let QUEUE = null; // {items, reviewed}: the whole queue, not only answers from this page
 let current = null; // the answer the loop is showing
 const $ = (s, el = document) => el.querySelector(s);
 const modeNow = () => MODES[current?.mode ?? $("#mode").value]; // the selected answer's mode, not the next question's
@@ -219,13 +221,23 @@ async function boot() {
   try { CFG = await api("/api/config"); } catch { $("#down").hidden = false; return; }
   $("#run").textContent = CFG.run;
   $("#nolinks").hidden = !!CFG.links;
-  if (CFG.links) Object.assign($("#runlink"), { href: CFG.links.run, hidden: false });
+  if (CFG.links) {
+    Object.assign($("#runlink"), { href: CFG.links.run, hidden: false });
+    Object.assign($("#monitorlink"), { href: CFG.links.monitor, hidden: false });
+  }
   drawLoop();
+  loadQueue();
   for (const ex of await api("/api/examples")) {
     const b = make("button", { type: "button" }, make("b", { textContent: ex.label }), make("span", { textContent: ex.question }));
     b.onclick = () => { $("#question").value = ex.question; $("#ask").requestSubmit(); };
     $("#examples").append(b);
   }
+}
+
+// Only extra information: if it fails, the line keeps the last count or stays hidden.
+async function loadQueue() {
+  try { QUEUE = await api("/api/queue"); } catch { return; }
+  drawLoop();
 }
 
 // Where one answer is in the loop: step in progress (-1 = none), finished steps, a sentence per step.
@@ -274,6 +286,7 @@ function drawLoop() {
     if (modeNow().who[i]) step.append(make("p", { className: "tech", textContent: "Quem faz: " + modeNow().who[i] }));
     if (st[i]) step.append(make("p", { className: "st", textContent: st[i] }));
     if (i === 0 && current?.toqan_url) step.append(link(current.toqan_url, "abrir trace"));
+    if (s.key === "queue" && QUEUE) step.append(make("p", { textContent: `Agora: ${QUEUE.items} na fila, ${QUEUE.reviewed} revisada${QUEUE.reviewed === 1 ? "" : "s"}` }));
     if (s.key && CFG.links) step.append(link(CFG.links[s.key], s.link), make("p", { className: "tech", textContent: CFG[s.key] }));
     const li = make("li", { className: [i === now ? "now" : done.includes(i) ? "done" : "", i === shown ? "shown" : ""].join(" ") },
       make("span", { className: "n", textContent: done.includes(i) ? "✔" : i + 1 }), step);
@@ -468,6 +481,7 @@ function setupReview(m) {
       $(".review", el).open = false;
       $(".review summary", el).textContent = "Revisar de novo";
       update(m);
+      loadQueue();
     } catch (error) { err.textContent = error.message; }
     e.target.disabled = false;
   };
@@ -484,6 +498,7 @@ async function pollJudge(m) {
     if (!m.judge && !m.judgeError) await new Promise((r) => setTimeout(r, 3000));
   }
   update(m);
+  if (m.judge?.queued) loadQueue();
 }
 
 boot();

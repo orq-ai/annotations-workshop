@@ -186,3 +186,12 @@ def test_agent_mode_leaves_judge_and_queue_to_toqan(cfg):
     sent = next(json.loads(q.content) for q in rec.requests if q.url.path.endswith("/router/responses"))
     assert sent["model"] == "agent/demo-atendimento-kb"
     assert not any(q.url.path.endswith(("/evaluate", "/items", "/search")) for q in rec.requests)
+
+
+def test_queue_counts_items_and_reviews(cfg):
+    def handle(r):
+        if r.url.path.endswith("/items"):
+            return httpx.Response(200, json={"data": [{"used_human_review_ids": ["h1"]}, {"used_human_review_ids": []}]})
+        return httpx.Response(200, json={"data": [{"_id": "q1", "display_name": "demo-qualidade-atendimento"}]})
+
+    assert client_for(Recorder(handle), cfg).get("/api/queue").json() == {"items": 2, "reviewed": 1}

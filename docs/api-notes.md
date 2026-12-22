@@ -119,3 +119,8 @@ Queue items can also be added via API: `POST /v2/annotation-queues/{id}/items`
 - Experiments: `demo-bot-v1-vs-v2` `01MAEPVE8HBPXCZA7NZX11TA1F`, `demo-codigo-vs-agente` `01MAES2YTPC036EDQZHKKARZKJ`
   (one experiment can mix prompt and agent columns).
 - `GET /v2/annotation-queues/{id}/items` returns 10 items by default; `limit=50` works.
+- Monitor `demo-ciclo-de-qualidade` `monitor_01maesmyz4sd9s3v2e7yad6nm5`, created with MCP `create_monitor`. Metric names and the filters each one accepts:
+  `GET /v3/telemetry/capabilities`; try a query with `POST /v3/telemetry/query`.
+- `genai.*` metrics don't take `metadata.*` or `eval_score` filters; `trace_count`, `duration_ms`, `cost.total` and `error_count` do. `eval_score` matches any
+  evaluation on the trace, guardrails included. No metric covers annotations or queues.
+- `/evaluate` runs count in `genai.evaluator.*` even though the score is not stored on the trace.
